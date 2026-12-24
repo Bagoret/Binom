@@ -1,0 +1,113 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import type { RawWindow } from '../core/types'
+
+export type Automation = 'granted' | 'denied' | 'open' | 'not running' | 'unsupported'
+export interface Reading {
+  /** may window titles be read? */
+  titles: boolean
+  window: RawWindow | null
+  /** for the browser in front */
+  automation?: Automation
+}
+
+export interface Probe {
+  read(): Promise<Reading>
+  /** Asks macOS whether the address of this browser may be read. May show a question. */
+  askBrowser(appId: string): Promise<Automation>
+  checkBrowser(appId: string): Promise<Automation>
+  close(): void
+}
+
+const READ_LIMIT = 4000
+const ASK_LIMIT = 120_000 // a person has to answer
+
+/** The helper of native/front-window.m. It starts by itself, and again after a failure. */
+export class MacProbe implements Probe {
+  private child: ChildProcessWithoutNullStreams | null = null
+  private waiting: ((line: string | null) => void) | null = null
+  private queue: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly program: string) {}
+
+  read(): Promise<Reading> {
+    return this.send('read', READ_LIMIT) as Promise<Reading>
+  }
+
+  async askBrowser(appId: string): Promise<Automation> {
+    return ((await this.send(`ask ${appId}`, ASK_LIMIT)) as { automation: Automation }).automation
+  }
+
+  async checkBrowser(appId: string): Promise<Automation> {
+    return ((await this.send(`check ${appId}`, READ_LIMIT)) as { automation: Automation }).automation
+  }
+
+  close(): void {
+    this.child?.kill()
+    this.child = null
+  }
+
+  /** One question at a time, because the answers carry no number. */
+  private send(command: string, limit: number): Promise<unknown> {
+    const answer = this.queue.then(() => this.exchange(command, limit))
+    this.queue = answer.catch(() => undefined)
+    return answer
+  }
+
+  private exchange(command: string, limit: number): Promise<unknown> {
+    const child = this.child ?? this.start()
+    return new Promise((resolve, reject) => {
+      const done = (line: string | null): void => {
+        clearTimeout(timer)
+        this.waiting = null
+        if (line === null) reject(new Error('The helper for the active window ended.'))
+        else try { resolve(JSON.parse(line)) } catch (error) { reject(error as Error) }
+      }
+      const timer = setTimeout(() => {
+        this.close()
+        done(null)
+      }, limit)
+      this.waiting = done
+      child.stdin.write(`${command}\n`)
+    })
+  }
+
+  private start(): ChildProcessWithoutNullStreams {
+    const child = spawn(this.program, [], { env: {} })
+    const ended = (): void => {
+      if (this.child === child) this.child = null
+      this.waiting?.(null)
+    }
+    child.on('error', ended)
+    child.on('exit', ended)
+    child.stdin.on('error', () => undefined) // "exit" tells it
+    child.stderr.resume()
+    createInterface({ input: child.stdout }).on('line', (line) => this.waiting?.(line))
+    this.child = child
+    return child
+  }
+}
+
+const WINDOWS_BROWSERS = /^(chrome|msedge|brave|vivaldi|opera|firefox|comet|arc|iexplore|librewolf|zen)\.exe$/i
+
+/** Windows gives titles without a permission, but no address, and does not say what is private. */
+export class WindowsProbe implements Probe {
+  async read(): Promise<Reading> {
+    const { activeWindow } = await import('get-windows')
+    const found = await activeWindow()
+    if (!found) return { titles: true, window: null }
+    const { name, path } = found.owner
+    const program = path.split('\\').at(-1) ?? name
+    return {
+      titles: true,
+      window: {
+        app: name, appId: program.toLowerCase(), path, title: found.title, url: null,
+        browser: WINDOWS_BROWSERS.test(program), privateWindow: null,
+      },
+    }
+  }
+
+  askBrowser = (): Promise<Automation> => Promise.resolve('unsupported')
+  checkBrowser = this.askBrowser
+  close = (): void => undefined
+}

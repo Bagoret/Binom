@@ -1,0 +1,145 @@
+// Says which window is in front. Reads one command per line, answers with one line of JSON.
+//   read                the app in front, its window title, and for some browsers the address
+//   check BUNDLE_ID     may we ask this browser for its address? Never shows a question
+//   ask BUNDLE_ID       the same, and macOS asks the person if that is still open
+// It never reads what is typed, the clipboard, pictures of the screen or the content of a page.
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+
+// These say for each window whether it is private. All others count as "cannot tell".
+static BOOL canTellPrivate(NSString *bundleId) {
+  static NSSet *ids;
+  if (!ids) ids = [NSSet setWithArray:@[
+    @"com.google.chrome", @"com.google.chrome.beta", @"com.google.chrome.dev", @"com.google.chrome.canary",
+    @"com.microsoft.edgemac", @"com.brave.browser", @"com.vivaldi.vivaldi", @"ai.perplexity.comet",
+    @"company.thebrowser.browser", @"com.operasoftware.opera",
+  ]];
+  return [ids containsObject:bundleId.lowercaseString];
+}
+
+// Every program that opens web pages, so that an unknown browser is not taken for a normal app.
+static BOOL isBrowser(NSString *bundleId, NSURL *path) {
+  if (canTellPrivate(bundleId)) return YES;
+  if ([bundleId.lowercaseString isEqualToString:@"com.googlecode.iterm2"]) return NO;
+  static NSMutableDictionary<NSString *, NSNumber *> *known;
+  if (!known) known = [NSMutableDictionary dictionary];
+  NSNumber *answer = known[bundleId];
+  if (!answer) {
+    NSDictionary *info = path ? [NSBundle bundleWithURL:path].infoDictionary : nil;
+    BOOL found = NO;
+    for (NSDictionary *type in info[@"CFBundleURLTypes"])
+      for (NSString *scheme in type[@"CFBundleURLSchemes"])
+        if ([scheme.lowercaseString isEqualToString:@"https"]) found = YES;
+    known[bundleId] = answer = @(found);
+  }
+  return answer.boolValue;
+}
+
+static OSStatus automation(NSString *bundleId, BOOL ask) {
+  NSAppleEventDescriptor *target = [NSAppleEventDescriptor descriptorWithBundleIdentifier:bundleId];
+  return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, ask);
+}
+
+static NSString *automationWord(OSStatus status) {
+  if (status == noErr) return @"granted";
+  if (status == errAEEventNotPermitted) return @"denied";
+  if (status == procNotFound) return @"not running";
+  return @"open";
+}
+
+static NSString *windowTitle(pid_t pid) {
+  AXUIElementRef app = AXUIElementCreateApplication(pid);
+  AXUIElementSetMessagingTimeout(app, 0.5);
+  CFTypeRef window = NULL, title = NULL;
+  if (AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute, &window) != kAXErrorSuccess || !window)
+    AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute, &window);
+  if (window) {
+    AXUIElementSetMessagingTimeout(window, 0.5);
+    AXUIElementCopyAttributeValue(window, kAXTitleAttribute, &title);
+    CFRelease(window);
+  }
+  CFRelease(app);
+  id text = CFBridgingRelease(title);
+  return [text isKindOfClass:NSString.class] ? text : nil;
+}
+
+// {mode, address, title} of the front window, or nil.
+static NSArray<NSString *> *browserPage(NSString *bundleId) {
+  static NSMutableDictionary<NSString *, NSAppleScript *> *scripts;
+  if (!scripts) scripts = [NSMutableDictionary dictionary];
+  NSAppleScript *script = scripts[bundleId];
+  if (!script) {
+    // The name is one of our own list, see canTellPrivate.
+    script = [[NSAppleScript alloc] initWithSource:[NSString stringWithFormat:
+      @"with timeout of 1 second\ntell application id \"%@\" to tell front window to "
+      @"return {mode as text, URL of active tab, title of active tab}\nend timeout", bundleId]];
+    scripts[bundleId] = script;
+  }
+  NSDictionary *error = nil;
+  NSAppleEventDescriptor *answer = [script executeAndReturnError:&error];
+  if (!answer || answer.numberOfItems != 3) return nil;
+  NSString *mode = [answer descriptorAtIndex:1].stringValue;
+  if (!mode) return nil;
+  return @[mode, [answer descriptorAtIndex:2].stringValue ?: @"", [answer descriptorAtIndex:3].stringValue ?: @""];
+}
+
+static NSDictionary *readFront(void) {
+  BOOL trusted = AXIsProcessTrusted();
+  NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+  NSMutableDictionary *result = [@{@"titles": @(trusted), @"window": NSNull.null} mutableCopy];
+  if (!front) return result;
+  NSString *bundleId = front.bundleIdentifier ?: @"";
+  BOOL browser = isBrowser(bundleId, front.bundleURL);
+  id title = NSNull.null, url = NSNull.null, private = NSNull.null;
+  if (browser && canTellPrivate(bundleId)) {
+    OSStatus status = automation(bundleId, NO);
+    result[@"automation"] = automationWord(status);
+    NSArray<NSString *> *page = status == noErr ? browserPage(bundleId) : nil;
+    if (page) {
+      private = @(![page[0] isEqualToString:@"normal"]);
+      if (![private boolValue]) { url = page[1]; title = page[2]; }
+    }
+  } else if (!browser && trusted) {
+    title = windowTitle(front.processIdentifier) ?: (id)NSNull.null;
+  }
+  result[@"window"] = @{
+    @"app": front.localizedName ?: @"Unknown", @"appId": bundleId,
+    @"path": front.bundleURL.path ?: @"", @"title": title, @"url": url,
+    @"browser": @(browser), @"privateWindow": private,
+  };
+  return result;
+}
+
+static NSDictionary *answerTo(NSString *line) {
+  if ([line isEqualToString:@"read"]) return readFront();
+  NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
+  if (parts.count == 2 && ([parts[0] isEqualToString:@"check"] || [parts[0] isEqualToString:@"ask"]))
+    return @{@"automation": canTellPrivate(parts[1])
+      ? automationWord(automation(parts[1], [parts[0] isEqualToString:@"ask"])) : @"unsupported"};
+  return @{@"error": @"unknown command"};
+}
+
+int main(void) {
+  @autoreleasepool {
+    // The main thread runs the run loop, which keeps NSWorkspace up to date.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+      char *line = NULL;
+      size_t size = 0;
+      ssize_t length;
+      while ((length = getline(&line, &size, stdin)) > 0) {
+        if (line[length - 1] == '\n') line[length - 1] = 0;
+        NSString *command = @(line) ?: @"";
+        dispatch_sync(dispatch_get_main_queue(), ^{ @autoreleasepool {
+          NSData *json = [NSJSONSerialization dataWithJSONObject:answerTo(command) options:0 error:nil];
+          fwrite(json.bytes, 1, json.length, stdout);
+          fputc('\n', stdout);
+          fflush(stdout);
+        } });
+      }
+      exit(0); // Worktrace is gone
+    });
+    NSRunLoop *loop = NSRunLoop.mainRunLoop;
+    [loop addPort:[NSMachPort port] forMode:NSDefaultRunLoopMode];
+    [loop run];
+  }
+}
