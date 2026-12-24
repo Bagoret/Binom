@@ -57,7 +57,8 @@ function run(): void {
   const probe: Probe = example ? new ExampleProbe() : helper ?? new OtherProbe()
   const recorder = new Recorder({
     store, probe, now, offset, exclusions: () => settings,
-    idleSeconds: () => (example ? 0 : powerMonitor.getSystemIdleTime()),
+    // The variable is for trials on a computer where nobody types.
+    idleSeconds: () => (example || process.env.WORKTRACE_NEVER_IDLE === '1' ? 0 : powerMonitor.getSystemIdleTime()),
     changed: () => changed(), ignored: ['com.apple.loginwindow', 'com.apple.ScreenSaver.Engine', 'lockapp.exe'],
   })
 

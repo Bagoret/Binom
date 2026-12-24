@@ -90,14 +90,15 @@ export class MacProbe implements Probe {
   private start(): ChildProcessWithoutNullStreams {
     const child = spawn(this.program, [], { env: {} })
     const ended = (): void => {
-      if (this.child === child) this.child = null
+      if (this.child !== child) return // an old one, a new one may be answering already
+      this.child = null
       this.waiting?.(null)
     }
     child.on('error', ended)
     child.on('exit', ended)
     child.stdin.on('error', () => undefined) // "exit" tells it
     child.stderr.resume()
-    createInterface({ input: child.stdout }).on('line', (line) => this.waiting?.(line))
+    createInterface({ input: child.stdout }).on('line', (line) => { if (this.child === child) this.waiting?.(line) })
     this.child = child
     return child
   }
