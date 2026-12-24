@@ -40,7 +40,7 @@ export function Detail({ id, day, onSelect }: { id: number; day: string; onSelec
       <AppIcon appId={session.appId} name={session.app} size={18} />
       <span className="session-text">
         <span>{session.hidden ? 'Hidden' : session.title ?? session.app}</span>
-        <span className="quiet">{session.hidden ? 'Hidden app or site' : placeLabel(session)}</span>
+        {!session.hidden && session.title && session.title !== placeLabel(session) && <span className="quiet">{placeLabel(session)}</span>}
       </span>
       <span className="row-length">{duration(session.end - session.start)}</span>
       {i > 0 && (

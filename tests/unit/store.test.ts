@@ -29,8 +29,10 @@ describe('Store', () => {
   it('keeps sessions after a restart, in files for this user only', () => {
     fill([[10, 'Word', 'Offer Lindner'], [5, 'Chrome', 'x', 'https://example.com/a?b']])
     const before = store.sessions(TODAY)
-    for (const file of readdirSync(folder)) expect(statSync(join(folder, file)).mode & 0o077, file).toBe(0)
-    expect(statSync(folder).mode & 0o077).toBe(0)
+    if (process.platform !== 'win32') { // there the folder of the user is private already
+      for (const file of readdirSync(folder)) expect(statSync(join(folder, file)).mode & 0o077, file).toBe(0)
+      expect(statSync(folder).mode & 0o077).toBe(0)
+    }
     store.close()
     store = new Store(folder)
     expect(store.sessions(TODAY)).toEqual(before)

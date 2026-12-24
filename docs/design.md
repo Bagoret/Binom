@@ -1,0 +1,34 @@
+# Decisions
+
+**Goal.** Show a person which work comes back again and again, with evidence, so that they can write it down or automate it.
+
+**Titles through Accessibility, not Screen Recording.** On a Mac both can give window titles. Screen Recording would let
+the app take pictures, which it promises never to do. So a small Objective-C helper reads the title through Accessibility.
+
+**Pages through the browser itself.** Chrome, Edge, Brave, Vivaldi, Comet, Arc and Opera tell the title, address and mode of
+their front window by AppleScript. macOS asks once for each browser.
+
+**If unsure, record less.** A browser that cannot say whether a window is private counts as an app only: no title, no address.
+That covers Safari, Firefox, unknown browsers, and all browsers on Windows and Linux.
+
+**Rules first, AI as an option.** Tasks come from tested rules in `src/core`: same document, site or project words, with short
+visits kept inside. A local model through Ollama can suggest better names. It is off by default, its answer is checked,
+and any failure keeps the name of the rule. Titles go to it as data, never as instructions.
+
+**The user is right.** Order of names: the user, an earlier correction, AI, rule. Corrections stay on their sessions, so a new
+analysis cannot undo them.
+
+**Stored as it happens.** Every 2 seconds the running session gets its new end. A crash loses at most one step. Each session
+keeps its own local day and time zone, so travel and midnight do not move old work.
+
+**No network.** The window may load only its own files: a strict content policy, and every other request is cancelled. The
+main process talks to nobody except Ollama on `127.0.0.1`, if turned on.
+
+**Look.** System font, one accent colour, no decoration. Category colours are checked for colour blindness in light and dark,
+and a written name always stands next to them.
+
+## Known limits
+
+- Work inside one app without a changing title looks like one task.
+- The SOP draft knows apps and pages, not clicks.
+- The Mac app is signed for the computer it was built on only. macOS can forget permissions after a new build.

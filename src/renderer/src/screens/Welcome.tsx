@@ -11,6 +11,7 @@ export function Welcome() {
   const [step, setStep] = useState(0)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { title.current?.focus() }, [step])
+  const isLater = step === 1 && state.titles === 'missing'
   const isMac = state.platform === 'darwin'
   return (
     <div className="welcome">
@@ -32,7 +33,7 @@ export function Welcome() {
           <>
             <h1 ref={title} tabIndex={-1}>{isMac ? 'What macOS asks you to allow' : 'Permissions'}</h1>
             <p className="lead">{isMac ? 'This page notices by itself when you change it. You can also go on without it and do it later in Settings.' : 'You can go on right away.'}</p>
-            <Access />
+            <Access strong />
           </>
         )}
         {step === 2 && (
@@ -49,7 +50,7 @@ export function Welcome() {
         <div className="welcome-foot">
           {step > 0 && <button className="quiet-button" onClick={() => setStep(step - 1)}>Back</button>}
           {step < 2
-            ? <button className="big-button main-button" onClick={() => setStep(step + 1)}>{step === 1 && state.titles === 'missing' ? 'Go on without it' : 'Continue'}</button>
+            ? <button className={isLater ? 'big-button' : 'big-button main-button'} onClick={() => setStep(step + 1)}>{isLater ? 'Go on without it' : 'Continue'}</button>
             : <button className="big-button main-button" onClick={() => void act(() => api.welcomeDone())}>Start recording</button>}
         </div>
       </div>

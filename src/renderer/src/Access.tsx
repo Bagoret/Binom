@@ -13,7 +13,7 @@ function Line({ good, title, children, button }: { good: boolean; title: string;
 }
 
 /** What macOS has to allow, with a live answer. */
-export function Access() {
+export function Access({ strong = false }: { strong?: boolean }) {
   const { state } = useShared()
   if (state.titles === 'not needed') {
     return <ul className="accesses"><Line good title="No permission needed">Window titles can be read right away. Pages in browsers count by app only, because they do not tell which windows are private.</Line></ul>
@@ -23,7 +23,7 @@ export function Access() {
   return (
     <ul className="accesses">
       <Line good={isOn} title={isOn ? 'Accessibility is on' : 'Accessibility is off'}
-        button={!isOn && <button className="quiet-button" onClick={() => void api.openPermission('titles')}>Open the setting</button>}>
+        button={!isOn && <button className={strong ? 'main-button' : 'quiet-button'} onClick={() => void api.openPermission('titles')}>Open the setting</button>}>
         {isOn ? 'Worktrace can read window titles.' : 'It lets Worktrace read window titles, so tasks get real names. Turn on Worktrace in the list. Without it, only app names are recorded.'}
       </Line>
       <Line good={browser?.access === 'granted'} title={browser ? `Pages in ${browser.name}` : 'Pages in your browser'}

@@ -11,6 +11,7 @@ export function dayName(day: string, today: string): string {
   return format(day, { weekday: 'long' })
 }
 export const longDate = (day: string): string => format(day, { weekday: 'long', day: 'numeric', month: 'long' })
+export const plainDate = (day: string): string => format(day, { day: 'numeric', month: 'long', year: 'numeric' })
 export const shortDate = (day: string): string => format(day, { weekday: 'short', day: 'numeric', month: 'short' })
 export const weekText = (from: string): string =>
   `${format(from, { day: 'numeric', month: 'short' })} to ${format(addDays(from, 6), { day: 'numeric', month: 'short' })}`

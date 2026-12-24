@@ -3,34 +3,52 @@
 A desktop app that notes which apps and pages you use, works out your tasks, and shows the work that
 comes back again and again. Everything stays on your computer.
 
-**Status: first version, not finished.** See "Not done yet".
+![Today, with example data](docs/pictures/today.png)
+![Repeated work, with example data](docs/pictures/repeats.png)
 
-## Run it
+The pictures show made-up data.
 
-Needs Node 22.12 or newer. On a Mac also Apple's Command Line Tools.
+## What it does
 
-    npm install
-    npm run demo      # with made-up example data
-    npm run native    # once on a Mac: builds the helper that reads the active window
-    npm run dev       # the real app
-
-Checks: `npm run check` (lint, types, unit tests), `npm run build && npm run test:app` (opens the app).
+- **Today**: your day as a timeline and a list of tasks. Rename, merge or split them, and it remembers.
+- **Tasks** and **Apps**: time for a day or a week.
+- **Repeated work**: what came back at least 3 times, with the usual steps. Saves a draft of an SOP (a written work instruction) as Markdown.
+- An icon in the menu bar shows whether it records, with Pause and Pause for 1 hour.
 
 ## Privacy
 
 - Recorded: app, window title, page address without user info, query and fragment, start and end.
 - Never recorded: typing, clipboard, screenshots, page content.
 - Private windows, password managers and what you exclude count as hidden time only.
-- A browser that does not tell which windows are private is recorded as an app only. That includes Safari and Firefox.
-- The window may load no network address. The only exception in the app is Ollama on this computer, off by default.
+- Pauses after 3 minutes without input, and when the computer is locked or sleeps.
+- Stored in one file that only you can read. Kept for 90 days, or 30, or forever. You can delete the last hour or everything.
+- No account, no telemetry, no requests to the internet. Names from a local AI (Ollama) are optional and off by default.
 
-## Not done yet
+## Run it
 
-- Packaging as an app, with an icon. The permission steps can only be tested after that.
-- A trial with real recording, with CPU and memory measured.
-- Design review in dark mode and at the smallest window size.
-- Windows has not been tried.
-- CI, `docs/design.md` and pictures for this file.
-- Names from Apple's on-device model.
+Needs Node 22.12 or newer, and on a Mac Apple's Command Line Tools.
 
-No licence has been chosen yet.
+| Command | What it does |
+|---|---|
+| `npm install` | gets the tools |
+| `npm run demo` | opens it with example data |
+| `npm run dev` | opens it for development |
+| `npm run package` | builds the app into `dist` |
+| `npm run dist` | builds an installer |
+| `npm run check` | lint, types and unit tests |
+| `npm run build && npm run test:app` | opens the app and clicks through it |
+
+## Systems
+
+| | Window titles | Pages in browsers |
+|---|---|---|
+| macOS 13 or newer | after you allow Accessibility | Chrome, Edge, Brave, Vivaldi, Comet, Arc, Opera, after you allow each |
+| Windows | yes | app name only |
+| Linux with X11 | yes | app name only |
+
+**Only macOS has been tried so far.** The code for Windows and Linux is there and still needs a first real test. Linux with Wayland is not supported.
+
+On a Mac, turn on Worktrace under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded.
+After a new build macOS can forget this. Then remove Worktrace from that list and add it again.
+
+More in [docs/design.md](docs/design.md). No licence has been chosen yet.

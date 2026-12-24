@@ -1,10 +1,10 @@
 import { Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import type { BlockView } from '../../../core/api'
-import { clock, duration, HOUR, midnightBefore } from '../../../core/time'
+import { addDays, clock, duration, HOUR, midnightBefore } from '../../../core/time'
 import { api, useQuery, useShared } from '../api'
 import { Detail } from '../Detail'
-import { colour, dayName, longDate } from '../format'
+import { colour, dayName, longDate, plainDate } from '../format'
 import { AppIcon, CategoryBar, CategoryTag, DateNav, Empty } from '../parts'
 
 function Recorder() {
@@ -25,7 +25,7 @@ function Recorder() {
   } else if (isOn) {
     title = !current ? 'Recording' : current.hidden ? 'Hidden app or site' : (currentTask?.name ?? current.app)
     text = !current ? 'Looking for the active app.' : current.hidden ? 'Only the time counts here.'
-      : [current.app, current.site ?? current.title].filter(Boolean).join(', ')
+      : [currentTask && current.app, current.site ?? current.title].filter(Boolean).join(', ')
   }
   return (
     <section className={`recorder ${isOn ? 'on' : ''}`} aria-label="Recording">
@@ -33,7 +33,7 @@ function Recorder() {
         ? <AppIcon appId={current.appId} name={current.app} size={36} />
         : <i className="ring" aria-hidden />}
       <div className="recorder-text">
-        <p className="over">{isOn ? 'Recording now' : 'Recording is off'}</p>
+        {isOn && <p className="over">Recording now</p>}
         <p className="now">{title}</p>
         <p className="quiet">{text}</p>
       </div>
@@ -124,7 +124,7 @@ export function Today() {
     <div className="with-detail">
       <div className="page">
         <header>
-          <div><h1>{dayName(day, state.today)}</h1><p className="quiet">{longDate(day)}</p></div>
+          <div><h1>{dayName(day, state.today)}</h1><p className="quiet">{day >= addDays(state.today, -1) ? longDate(day) : plainDate(day)}</p></div>
           <DateNav day={day} today={state.today} onChange={go} />
         </header>
         {isToday && <Recorder />}

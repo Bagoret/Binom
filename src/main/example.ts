@@ -68,6 +68,9 @@ const DAYS: Part[][] = [
   [...mail(8), ...report(0.9), pause(12), ...orders(9), ...research, pause(50), ...call, ...design, ...mail(5)],
 ]
 
+/** The last day goes on until the clock of the example. */
+const LAST_DAY: Part[] = [...DAYS[0]!, pause(13), ...research, ...offer, ...orders(6), ...mail(7), ...design]
+
 function toSample([, app, title, url]: Part): Sample {
   if (app === 'Hidden') return { app, appId: '', title: null, address: null, site: null, hidden: true }
   const page = cleanAddress(url ?? null)
@@ -85,7 +88,7 @@ export function fillExample(store: Store): void {
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
     let at = Date.parse(`${day}T08:4${back % 6}:00Z`)
-    for (const part of DAYS[(9 - back) % DAYS.length]!) {
+    for (const part of back === 0 ? LAST_DAY : DAYS[(9 - back) % DAYS.length]!) {
       const end = at + part[0] * MINUTE
       if (day === EXAMPLE_TODAY && end > EXAMPLE_NOW - MINUTE) break
       if (part[1] !== '-') store.open(toSample(part), at, end, 0, day)

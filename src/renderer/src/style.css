@@ -32,6 +32,7 @@ h3 { font-size: 13px; line-height: 20px; font-weight: 600; }
 button, input, select { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: default; }
 :focus-visible { outline: 2px solid var(--meter); outline-offset: 2px; }
+h1:focus-visible { outline: none; }
 
 .quiet-button, .main-button, .danger-button, .big-button, select, input[type=text], input[type=search] { min-height: 32px; border-radius: 8px; padding: 0 12px; }
 .quiet-button, .main-button, .danger-button, .big-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; font-weight: 500; }
@@ -46,7 +47,10 @@ button:disabled { opacity: .4; }
 .icon-button { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; flex: none; }
 .icon-button:hover:enabled { background: var(--hover); }
 input[type=text], input[type=search], select { background: var(--back); border: 1px solid var(--field-line); width: 100%; }
-select { width: auto; }
+select {
+  appearance: none; width: auto; padding-right: 32px;
+  background: var(--back) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2388888f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center;
+}
 input[aria-invalid=true] { border-color: var(--danger); }
 .wrong { color: var(--danger); margin-top: 4px; }
 ::placeholder { color: var(--soft); opacity: 1; }
@@ -79,7 +83,7 @@ header button, header label { -webkit-app-region: no-drag; }
 .recorder.on { background: var(--accent-back); border-color: transparent; }
 .recorder .ring { width: 28px; height: 28px; margin: 4px; border-width: 3px; }
 .recorder-text { flex: 1; min-width: 0; }
-.recorder-text p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recorder.on .recorder-text p, .now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .over { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--soft); }
 .now { font-size: 18px; line-height: 26px; font-weight: 600; }
 .hint { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-left: 16px; border-left: 3px solid var(--cat-research); }
@@ -166,7 +170,7 @@ summary::-webkit-details-marker { display: none; }
 summary.app-head:hover { background: var(--hover); }
 .chevron { color: var(--soft); }
 details[open] .chevron { rotate: 90deg; }
-.sites { padding: 0 4px 16px 72px; display: grid; gap: 16px; }
+.sites { padding: 8px 4px 16px 72px; display: grid; gap: 16px; }
 .sites h3, .sites li, .occasions li { display: flex; justify-content: space-between; gap: 16px; }
 .sites li { color: var(--soft); min-height: 26px; align-items: center; }
 .sites li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -187,7 +191,8 @@ details[open] .chevron { rotate: 90deg; }
 .evidence-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .evidence-foot p { font-size: 13px; }
 
-.settings { max-width: 720px; gap: 40px; }
+.settings { gap: 40px; }
+.settings > * { max-width: 640px; }
 .settings section { display: grid; gap: 16px; }
 .settings section > h2 + .quiet { margin-top: -12px; }
 .setting-block > label, .switch b { font-weight: 600; }
@@ -199,7 +204,7 @@ details[open] .chevron { rotate: 90deg; }
 .chips { margin-top: 10px; }
 .chips li { display: flex; align-items: center; gap: 4px; padding-left: 12px; min-height: 28px; border-radius: 14px; background: var(--hover); }
 .chips button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
-input[role=switch] { appearance: none; flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--soft); position: relative; }
+input[role=switch] { appearance: none; flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--cat-other); position: relative; }
 input[role=switch]::after { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 18px; border-radius: 50%; background: #fff; transition: translate .15s; }
 input[role=switch]:checked { background: var(--accent); }
 input[role=switch]:checked::after { translate: 16px 0; }

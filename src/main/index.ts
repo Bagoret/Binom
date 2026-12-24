@@ -8,6 +8,7 @@ import {
 import type { Api, AppState } from '../core/api'
 import { sopDraft, sopFileName } from '../core/sop'
 import { dayOf, HOUR, offsetAt, SECOND } from '../core/time'
+import { MAX_GAP } from '../core/tracker'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
 import { serve } from './ipc'
@@ -64,13 +65,16 @@ function run(): void {
 
   const permissionForTitles = (): AppState['titles'] => {
     if (!isMac) return 'not needed'
-    return example || mayReadTitles() ? 'granted' : 'missing'
+    if (example) return process.env.WORKTRACE_FIRST_START === '1' ? 'missing' : 'granted'
+    return mayReadTitles() ? 'granted' : 'missing'
   }
 
   function state(): AppState {
     const { current } = recorder
     const blocks = current && !current.hidden ? journal.day(today()).blocks : []
-    const last = blocks.at(-1)
+    // A new task shows up after its first reading. Until then the one before must not stand here.
+    const newest = blocks.at(-1)
+    const last = newest && now() - newest.end <= MAX_GAP ? newest : undefined
     return {
       now: now(), offset: offset(now()), today: today(), platform: process.platform, version: app.getVersion(), example,
       status: recorder.status, pausedUntil: recorder.pausedUntil, away: recorder.away, failing: recorder.failing,
