@@ -28,10 +28,25 @@ export class MacProbe implements Probe {
   private waiting: ((line: string | null) => void) | null = null
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly program: string) {}
+  private restarted = 0
 
-  read(): Promise<Reading> {
-    return this.send('read', READ_LIMIT) as Promise<Reading>
+  /** `mayReadTitles` is what macOS tells Worktrace itself. */
+  constructor(private readonly program: string, private readonly mayReadTitles: () => boolean = () => false) {}
+
+  async read(): Promise<Reading> {
+    const reading = (await this.send('read', READ_LIMIT)) as Reading
+    // A program can miss that it was allowed something while it ran. A new one knows.
+    if (!reading.titles && this.mayReadTitles() && Date.now() - this.restarted > 60_000) {
+      this.restarted = Date.now()
+      this.close()
+    }
+    return reading
+  }
+
+  async icon(path: string): Promise<string | null> {
+    if (/[\r\n]/.test(path)) return null
+    const { icon } = (await this.send(`icon ${path}`, READ_LIMIT)) as { icon: string | null }
+    return icon && `data:image/png;base64,${icon}`
   }
 
   async askBrowser(appId: string): Promise<Automation> {
@@ -88,21 +103,29 @@ export class MacProbe implements Probe {
   }
 }
 
-const WINDOWS_BROWSERS = /^(chrome|msedge|brave|vivaldi|opera|firefox|comet|arc|iexplore|librewolf|zen)\.exe$/i
+const BROWSER = /chrom|edge|brave|vivaldi|opera|firefox|comet|^arc\b|iexplore|librewolf|waterfox|^zen\b|tor.?browser|epiphany|falkon|konqueror|browser/i
+/** A second net for browsers that are not in the list above. */
+const PRIVATE_TITLE = /\b(incognito|inprivate|private browsing|private window)\b/i
 
-/** Windows gives titles without a permission, but no address, and does not say what is private. */
-export class WindowsProbe implements Probe {
+export const isBrowserProgram = (program: string, title: string): boolean =>
+  BROWSER.test(program) || PRIVATE_TITLE.test(title)
+
+/**
+ * For Windows and Linux with X11. They give titles without a permission, but no address,
+ * and do not say which windows are private. So browsers count as an app only.
+ */
+export class OtherProbe implements Probe {
   async read(): Promise<Reading> {
     const { activeWindow } = await import('get-windows')
     const found = await activeWindow()
     if (!found) return { titles: true, window: null }
     const { name, path } = found.owner
-    const program = path.split('\\').at(-1) ?? name
+    const program = path.split(/[\\/]/).at(-1) || name
     return {
       titles: true,
       window: {
         app: name, appId: program.toLowerCase(), path, title: found.title, url: null,
-        browser: WINDOWS_BROWSERS.test(program), privateWindow: null,
+        browser: isBrowserProgram(program, found.title) || isBrowserProgram(name, found.title), privateWindow: null,
       },
     }
   }

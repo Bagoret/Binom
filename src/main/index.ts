@@ -7,19 +7,19 @@ import {
 } from 'electron'
 import type { Api, AppState } from '../core/api'
 import { sopDraft, sopFileName } from '../core/sop'
-import { dayOf, HOUR, offsetAt } from '../core/time'
+import { dayOf, HOUR, offsetAt, SECOND } from '../core/time'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
 import { serve } from './ipc'
 import { Journal } from './journal'
-import { MacProbe, WindowsProbe, type Probe } from './probe'
+import { MacProbe, OtherProbe, type Probe } from './probe'
 import { Recorder } from './recorder'
 import { loadSettings, readSettings } from './settings'
 import { oldestKept, Store } from './store'
 import { createTray } from './tray'
 
 const isMac = process.platform === 'darwin'
-const example = process.env.WORKTRACE_EXAMPLE === '1'
+const example = process.env.WORKTRACE_EXAMPLE === '1' || process.argv.includes('--example')
 const DEV_PAGE = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const PAGE = DEV_PAGE ?? pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
 
@@ -37,13 +37,7 @@ const now = (): number => (example ? EXAMPLE_NOW + Date.now() - started : Date.n
 const offset = (at: number): number => (example ? 0 : offsetAt(at))
 const today = (): string => (example ? EXAMPLE_TODAY : dayOf(now(), offset(now())))
 
-function makeProbe(): Probe {
-  if (example) return new ExampleProbe()
-  if (!isMac) return new WindowsProbe()
-  return new MacProbe(app.isPackaged
-    ? join(process.resourcesPath, 'front-window')
-    : join(app.getAppPath(), 'native/bin/front-window'))
-}
+const mayReadTitles = (): boolean => !isMac || systemPreferences.isTrustedAccessibilityClient(false)
 
 function run(): void {
   const store = new Store(join(app.getPath('userData'), 'data'))
@@ -57,15 +51,19 @@ function run(): void {
   let window: BrowserWindow | null = null
   let quitting = false
 
+  const helper = isMac ? new MacProbe(app.isPackaged
+    ? join(process.resourcesPath, 'front-window')
+    : join(app.getAppPath(), 'native/bin/front-window'), mayReadTitles) : null
+  const probe: Probe = example ? new ExampleProbe() : helper ?? new OtherProbe()
   const recorder = new Recorder({
-    store, probe: makeProbe(), now, offset, exclusions: () => settings,
+    store, probe, now, offset, exclusions: () => settings,
     idleSeconds: () => (example ? 0 : powerMonitor.getSystemIdleTime()),
     changed: () => changed(), ignored: ['com.apple.loginwindow', 'com.apple.ScreenSaver.Engine', 'lockapp.exe'],
   })
 
   const permissionForTitles = (): AppState['titles'] => {
     if (!isMac) return 'not needed'
-    return example || systemPreferences.isTrustedAccessibilityClient(false) ? 'granted' : 'missing'
+    return example || mayReadTitles() ? 'granted' : 'missing'
   }
 
   function state(): AppState {
@@ -153,6 +151,7 @@ function run(): void {
     const path = store.appPath(appId)
     if (!path) return null
     try {
+      if (helper) return await helper.icon(path)
       const icon = await app.getFileIcon(path, { size: 'normal' })
       return icon.isEmpty() ? null : icon.toDataURL()
     } catch {
@@ -247,7 +246,18 @@ function run(): void {
   app.on('second-instance', show)
   app.on('window-all-closed', () => undefined)
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { recorder.close(); store.close() })
+  app.on('will-quit', () => { recorder.close(); helper?.close(); store.close() })
+
+  // The first start and Settings show at once what was allowed, also while nothing is recorded.
+  let access = ''
+  setInterval(() => {
+    if (!window?.isVisible()) return
+    void recorder.recheckBrowser().catch(() => undefined).then(() => {
+      const next = `${permissionForTitles()} ${recorder.browser?.automation}`
+      if (next !== access) changed()
+      access = next
+    })
+  }, 2 * SECOND)
 
   tidy()
   setInterval(tidy, HOUR)

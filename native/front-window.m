@@ -2,6 +2,7 @@
 //   read                the app in front, its window title, and for some browsers the address
 //   check BUNDLE_ID     may we ask this browser for its address? Never shows a question
 //   ask BUNDLE_ID       the same, and macOS asks the person if that is still open
+//   icon PATH           the icon of an app, as PNG in base64
 // It never reads what is typed, the clipboard, pictures of the screen or the content of a page.
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -110,7 +111,21 @@ static NSDictionary *readFront(void) {
   return result;
 }
 
+static id iconOf(NSString *path) {
+  if (![NSFileManager.defaultManager fileExistsAtPath:path]) return NSNull.null;
+  NSInteger size = 64;
+  NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:size pixelsHigh:size
+    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+  [NSGraphicsContext saveGraphicsState];
+  NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:picture];
+  [[NSWorkspace.sharedWorkspace iconForFile:path] drawInRect:NSMakeRect(0, 0, size, size)];
+  [NSGraphicsContext restoreGraphicsState];
+  NSData *png = [picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  return [png base64EncodedStringWithOptions:0] ?: (id)NSNull.null;
+}
+
 static NSDictionary *answerTo(NSString *line) {
+  if ([line hasPrefix:@"icon "]) return @{@"icon": iconOf([line substringFromIndex:5])};
   if ([line isEqualToString:@"read"]) return readFront();
   NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
   if (parts.count == 2 && ([parts[0] isEqualToString:@"check"] || [parts[0] isEqualToString:@"ask"]))

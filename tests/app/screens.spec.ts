@@ -1,9 +1,11 @@
 import { _electron, expect, test } from '@playwright/test'
 
+/** The packaged app if WORKTRACE_APP names it, else the last build. */
+const packaged = process.env.WORKTRACE_APP
 const env = { ...process.env, WORKTRACE_EXAMPLE: '1' } as Record<string, string>
 
 test('each screen opens with example data and nothing goes to the network', async () => {
-  const app = await _electron.launch({ args: ['.'], env })
+  const app = await _electron.launch(packaged ? { executablePath: packaged, env } : { args: ['.'], env })
   const page = await app.firstWindow()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

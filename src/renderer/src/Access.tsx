@@ -16,7 +16,7 @@ function Line({ good, title, children, button }: { good: boolean; title: string;
 export function Access() {
   const { state } = useShared()
   if (state.titles === 'not needed') {
-    return <ul className="accesses"><Line good title="No permission needed">Windows gives window titles by itself. Pages in browsers count by app only.</Line></ul>
+    return <ul className="accesses"><Line good title="No permission needed">Window titles can be read right away. Pages in browsers count by app only, because they do not tell which windows are private.</Line></ul>
   }
   const isOn = state.titles === 'granted'
   const browser = state.browser

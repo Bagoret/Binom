@@ -82,6 +82,14 @@ export class Recorder {
     this.deps.changed()
   }
 
+  /** While it records, each reading tells it. */
+  async recheckBrowser(): Promise<void> {
+    const { browser } = this
+    if (!browser || this.status === 'on' || browser.automation === 'unsupported') return
+    const automation = await this.deps.probe.checkBrowser(browser.appId)
+    if (this.browser?.appId === browser.appId) this.browser = { ...browser, automation }
+  }
+
   setAway(away: Away): void {
     this.away = away
     this.forgetCurrent()
