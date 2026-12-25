@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Made-up order form</title>
+<body style="font: 16px sans-serif; margin: 24px">
+<h1>Made-up order form</h1>
+<!-- data-expect holds "role|name" as an SOP must show it -->
+<p><a href="#list" data-expect="AXLink|See the example list">See the example list</a></p>
+<p><button data-expect="AXButton|Save example order">Save example order</button>
+  <button aria-label="Print example label" data-expect="AXButton|Print example label">&#9113;</button>
+  <button data-expect="AXButton|Add candle"><span>Add</span> <b>candle</b></button>
+  <button data-expect="AXButton|" style="width: 40px; height: 24px"></button></p>
+<p><label>Customer name <input value="Typed by a person" data-expect="AXTextField|Customer name"></label></p>
+<p><input placeholder="Search orders" data-expect="AXTextField|Search orders"></p>
+<p><label>Notes for the parcel<br><textarea data-expect="AXTextArea|Notes for the parcel">Private words</textarea></label></p>
+<p><input value="Unnamed field text" data-expect="AXTextField|"></p>
+<p><label for="secret">Secret word</label> <input id="secret" type="password" value="hunter2" data-expect="AXTextField|Secret word|secure"></p>
+<p><label><input type="checkbox" data-expect="AXCheckBox|Gift wrap"> Gift wrap</label></p>
+<p><label>Colour <select data-expect="AXPopUpButton|Colour"><option>Red</option><option>Blue</option></select></label></p>
+<div role="tablist"><button role="tab" data-expect="AXTab|Größe wählen">Größe wählen</button></div>
+<div onclick="void 0" data-expect="AXStaticText|Plain box" style="display: inline-block; border: 1px solid; padding: 6px">Plain box</div>
+</body>
+</html>

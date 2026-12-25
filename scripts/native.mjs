@@ -1,12 +1,15 @@
-// Builds the small macOS helper. Needs only Apple's Command Line Tools.
+// Builds the small macOS helpers. Needs only Apple's Command Line Tools.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 
+const build = (source, target, ...more) => execFileSync('clang', [
+  '-fobjc-arc', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-deprecated-declarations', '-arch', 'arm64', '-arch', 'x86_64',
+  '-mmacosx-version-min=12.0', '-framework', 'AppKit', '-framework', 'ApplicationServices', '-framework', 'Carbon', ...more, source, '-o', target,
+], { stdio: 'inherit' })
+
 if (process.platform === 'darwin') {
   mkdirSync('native/bin', { recursive: true })
-  execFileSync('clang', [
-    '-fobjc-arc', '-O2', '-Wall', '-Wextra', '-Werror', '-arch', 'arm64', '-arch', 'x86_64',
-    '-mmacosx-version-min=12.0', '-framework', 'AppKit', '-framework', 'ApplicationServices',
-    'native/front-window.m', '-o', 'native/bin/front-window',
-  ], { stdio: 'inherit' })
+  build('native/front-window.m', 'native/bin/front-window')
+  build('native/task-watcher.m', 'native/bin/task-watcher', '-framework', 'ImageIO', '-weak_framework', 'ScreenCaptureKit', '-Wno-unguarded-availability-new')
+  if (process.argv.includes('test')) build('native/test-addon.m', 'native/bin/test-addon.node', '-shared', '-undefined', 'dynamic_lookup')
 }
