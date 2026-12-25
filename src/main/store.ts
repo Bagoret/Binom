@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, dat
 `
 const VERSION = 2
 /** A copy from before a new version of the database, in case something went wrong. */
-const COPY = 'worktrace-before-update.sqlite'
+/** the database inside the data folder */
+export const FILE = 'binom.sqlite'
+const COPY = 'binom-before-update.sqlite'
 const COPY_KEPT = 14 * DAY
 
 type EditKind = 'name' | 'category' | 'ai' | 'cut' | 'join'
@@ -40,7 +42,7 @@ const toSession = (row: Row): Session => ({
   address: row.address as string | null, site: row.site as string | null, hidden: row.hidden === 1,
 })
 
-/** All that Worktrace keeps. One file, which only this user can read. */
+/** All that Binom keeps. One file, which only this user can read. */
 export class Store implements SessionSink {
   private readonly db: DatabaseSync
   private readonly copy: string
@@ -48,14 +50,14 @@ export class Store implements SessionSink {
   constructor(folder: string) {
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     chmodSync(folder, 0o700)
-    const file = join(folder, 'worktrace.sqlite')
+    const file = join(folder, FILE)
     this.db = new DatabaseSync(file)
     chmodSync(file, 0o600) // SQLite gives its side files the same rights
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON')
     const version = this.db.prepare('PRAGMA user_version').get()?.user_version as number
     if (version > VERSION) {
       this.db.close()
-      throw new Error('This data was written by a newer Worktrace.')
+      throw new Error('This data was written by a newer Binom.')
     }
     this.copy = join(folder, COPY)
     if (version > 0 && version < VERSION) {

@@ -17,7 +17,7 @@ let server: Server
 let asked: string[]
 let answer: string
 beforeEach(async () => {
-  folder = mkdtempSync(join(tmpdir(), 'worktrace-'))
+  folder = mkdtempSync(join(tmpdir(), 'binom-'))
   store = new Store(folder)
   journal = new Journal(store)
   asked = []

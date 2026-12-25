@@ -41,7 +41,7 @@ const settle = (): Promise<void> => new Promise((resolve) => { setTimeout(resolv
 const files = (id: number): string[] => (existsSync(recordings.folder(id)) ? readdirSync(recordings.folder(id)) : [])
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'worktrace-'))
+  folder = mkdtempSync(join(tmpdir(), 'binom-'))
   store = new Store(folder)
   recordings = new Recordings(store, folder)
   watcher = new FakeWatcher()
@@ -186,8 +186,8 @@ describe('stored recordings', () => {
 
 describe('moving older data forward', () => {
   it('keeps all rows and saves a copy first, which goes with the data', () => {
-    const old = mkdtempSync(join(tmpdir(), 'worktrace-'))
-    const db = new DatabaseSync(join(old, 'worktrace.sqlite'))
+    const old = mkdtempSync(join(tmpdir(), 'binom-'))
+    const db = new DatabaseSync(join(old, 'binom.sqlite'))
     db.exec(`CREATE TABLE sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, start INTEGER NOT NULL, end INTEGER NOT NULL, offset INTEGER NOT NULL, day TEXT NOT NULL,
       app TEXT NOT NULL, app_id TEXT NOT NULL, title TEXT, address TEXT, site TEXT, hidden INTEGER NOT NULL) STRICT;
       INSERT INTO sessions VALUES (1, 1000, 2000, 0, '2026-03-02', 'Word', 'w', 'Offer', NULL, NULL, 0); PRAGMA user_version = 1`)

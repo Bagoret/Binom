@@ -14,14 +14,14 @@ export function StartTask({ name: given, onClose }: { name: string; onClose(): v
     setIsStarting(true)
     try { await api.taskStart(name); onClose() } catch {
       setIsStarting(false)
-      say('The recording could not start. Check that Worktrace is on under Accessibility, then try again.', true)
+      say('The recording could not start. Check that Binom is on under Accessibility, then try again.', true)
     }
   }
   if (needsAccess) {
     return (
-      <Dialog title="First, let Worktrace see what you click" onClose={onClose}>
-        <p>Turn on Worktrace under Accessibility. It reads the names of buttons and fields that you click, never what you type. This window goes on by itself.</p>
-        <p>Already on, but nothing happens here? The entry belongs to an older Worktrace. Select it, press the minus button, then add Worktrace again.</p>
+      <Dialog title="First, let Binom see what you click" onClose={onClose}>
+        <p>Turn on Binom under Accessibility. It reads the names of buttons and fields that you click, never what you type. This window goes on by itself.</p>
+        <p>Already on, but nothing happens here? The entry belongs to an older Binom. Select it, press the minus button, then add Binom again.</p>
         <form method="dialog"><button className="quiet-button">Cancel</button>
           <button type="button" className="main-button" onClick={() => void api.openPermission('titles')}>Open the setting</button></form>
       </Dialog>
@@ -30,8 +30,8 @@ export function StartTask({ name: given, onClose }: { name: string; onClose(): v
   if (needsPictures) {
     return (
       <Dialog title="Show each step in a picture?" onClose={onClose}>
-        <p>macOS calls this Screen Recording. Worktrace takes one picture of the window you click in, and only while you record a task. The pictures stay on this Mac. This window goes on by itself.</p>
-        <p>If macOS asks to quit and open Worktrace again, do that and start once more.</p>
+        <p>macOS calls this Screen Recording. Binom takes one picture of the window you click in, and only while you record a task. The pictures stay on this Mac. This window goes on by itself.</p>
+        <p>If macOS asks to quit and open Binom again, do that and start once more.</p>
         <form method="dialog"><button className="quiet-button">Cancel</button>
           <button type="button" className="quiet-button" onClick={() => setWithoutPictures(true)}>Go on without</button>
           <button type="button" className="main-button" onClick={() => void api.openPermission('pictures')}>Allow pictures</button></form>
@@ -40,7 +40,7 @@ export function StartTask({ name: given, onClose }: { name: string; onClose(): v
   }
   return (
     <Dialog title="Record a task" onClose={onClose}>
-      <p>Do the task once, as you always do it. Worktrace notes each click{state.pictures === 'missing' ? '' : ' with a picture'}. A small bar stays on top until you stop.</p>
+      <p>Do the task once, as you always do it. Binom notes each click{state.pictures === 'missing' ? '' : ' with a picture'}. A small bar stays on top until you stop.</p>
       <label className="stacked">What is it called?<input type="text" autoFocus value={name} maxLength={120} placeholder="You can leave this empty" onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void start() } }} /></label>
       <form method="dialog"><button className="quiet-button">Cancel</button>

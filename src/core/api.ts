@@ -9,7 +9,7 @@ export type Permission = 'granted' | 'missing' | 'not needed'
 export interface BrowserState {
   appId: string
   name: string
-  /** may Worktrace ask the browser itself for its page? */
+  /** may Binom ask the browser itself for its page? */
   access: 'granted' | 'denied' | 'open' | 'not running' | 'unsupported'
   /** did a page of it arrive, by whatever way? null: not tried yet */
   visible: boolean | null
@@ -53,7 +53,7 @@ export interface AppState {
   currentTask: { id: number; name: string; category: Category } | null
   titles: Permission
   browsers: BrowserState[]
-  /** may Worktrace take pictures of windows, for recorded tasks only? */
+  /** may Binom take pictures of windows, for recorded tasks only? */
   pictures: Permission
   /** null if this system cannot record tasks */
   tasks: { running: TaskState | null; problem: string | null; stopKeys: string } | null

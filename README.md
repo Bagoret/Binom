@@ -1,4 +1,4 @@
-# Worktrace
+# Binom
 
 A desktop app that notes which apps and pages you use, works out your tasks, and shows the work that
 comes back again and again. Everything stays on your computer.
@@ -52,8 +52,8 @@ Needs Node 22.12 or newer, and on a Mac Apple's Command Line Tools.
 
 **Only macOS has been tried so far.** The code for Windows and Linux is there and still needs a first real test. Linux with Wayland is not supported.
 
-On a Mac, turn on Worktrace under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded, and tasks cannot be recorded.
+On a Mac, turn on Binom under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded, and tasks cannot be recorded.
 Pictures in SOPs also need Screen Recording. Without it you get the steps as text.
-After a new build macOS can forget this. Then remove Worktrace from that list and add it again.
+After a new build macOS can forget this. Then remove Binom from that list and add it again.
 
 More in [docs/design.md](docs/design.md). No licence has been chosen yet.

@@ -8,7 +8,7 @@ describe.skipIf(process.platform === 'win32')('MacProbe', () => {
   let folder: string
   let probe: MacProbe
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'worktrace-'))
+    folder = mkdtempSync(join(tmpdir(), 'binom-'))
     const helper = join(folder, 'helper')
     // A stand-in that ends after "check gone" and gives back all else.
     writeFileSync(helper, '#!/bin/sh\nn=0\nwhile read -r a b; do n=$((n+1)); [ "$b" = gone ] && exit 1; echo "{\\"titles\\":false,\\"automation\\":\\"$b $n\\",\\"icon\\":null,\\"window\\":null}"; done\n')

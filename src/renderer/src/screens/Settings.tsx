@@ -64,7 +64,7 @@ export function Settings() {
     <div className="page settings">
       <header><div><h1>Settings</h1></div></header>
 
-      <section aria-labelledby="s-access"><h2 id="s-access">What Worktrace may read</h2><Access /></section>
+      <section aria-labelledby="s-access"><h2 id="s-access">What Binom may read</h2><Access /></section>
 
       <section aria-labelledby="s-hide">
         <h2 id="s-hide">Never record</h2>
@@ -77,7 +77,7 @@ export function Settings() {
 
       <section aria-labelledby="s-data">
         <h2 id="s-data">Your data</h2>
-        <p className="quiet">Everything stays in a file on this computer. Worktrace has no account and sends nothing.</p>
+        <p className="quiet">Everything stays in a file on this computer. Binom has no account and sends nothing.</p>
         <div className="setting-line">
           <label htmlFor="keep">Keep recordings for</label>
           <select id="keep" value={settings.keepDays} onChange={(event) => keep(Number(event.target.value))}>
@@ -95,13 +95,13 @@ export function Settings() {
 
       <section aria-labelledby="s-more">
         <h2 id="s-more">More</h2>
-        <Switch label="Open at login" hint="Worktrace starts in the menu bar when you log in." value={settings.openAtLogin} onChange={(openAtLogin) => save({ openAtLogin })} />
+        <Switch label="Open at login" hint="Binom starts in the menu bar when you log in." value={settings.openAtLogin} onChange={(openAtLogin) => save({ openAtLogin })} />
         <Switch label="Better task names from local AI"
           hint={!ai ? 'Looking for Ollama.' : ai.available ? `Uses ${ai.model} through Ollama on this computer. It gets titles and sites, and nothing leaves the computer.`
             : `${ai.reason} With Ollama, a model on this computer can suggest names. It gets titles and sites, and nothing leaves the computer.`}
           value={settings.aiNames} disabled={!settings.aiNames && !ai?.available} onChange={(aiNames) => save({ aiNames })} />
       </section>
-      <p className="quiet version">Worktrace {state.version}</p>
+      <p className="quiet version">Binom {state.version}</p>
 
       {asking && (
         <Dialog title="Delete the last hour?" onClose={() => setAsking(false)}>

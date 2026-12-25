@@ -37,7 +37,7 @@ export const isValid = (method: Method, values: unknown[]): boolean =>
 
 export function serve(api: Api, isOurs: (event: IpcMainInvokeEvent) => boolean): void {
   for (const method of Object.keys(CHECKS) as Method[]) {
-    ipcMain.handle(`worktrace:${method}`, (event, ...values: unknown[]) => {
+    ipcMain.handle(`binom:${method}`, (event, ...values: unknown[]) => {
       if (!isOurs(event) || !isValid(method, values)) throw new Error(`Refused: ${method}`)
       return (api[method] as (...all: unknown[]) => unknown)(...values)
     })

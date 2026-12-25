@@ -21,7 +21,7 @@ export function Welcome() {
         {step === 0 && (
           <>
             <h1 ref={title} tabIndex={-1}>See where your work goes</h1>
-            <p className="lead">Worktrace notes which app and page you use, and works out your tasks from that. After some days it shows what you do again and again.</p>
+            <p className="lead">Binom notes which app and page you use, and works out your tasks from that. After some days it shows what you do again and again.</p>
             <div className="two">
               <section><h2>Recorded</h2><ul>{RECORDED.map((text) => <li key={text}><Check size={16} aria-hidden />{text}</li>)}</ul></section>
               <section><h2>Never recorded</h2><ul>{NEVER.map((text) => <li key={text}><X size={16} aria-hidden />{text}</li>)}</ul></section>

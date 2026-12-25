@@ -24,7 +24,7 @@ const next = (page) => page.locator('.welcome .big-button').click()
 const WELCOME = { welcome1: async () => undefined, welcome2: next, welcome3: next }
 
 async function take(screens, extra) {
-  const app = await _electron.launch({ args: ['.'], colorScheme: null, env: { ...process.env, WORKTRACE_EXAMPLE: '1', ...extra } })
+  const app = await _electron.launch({ args: ['.'], colorScheme: null, env: { ...process.env, BINOM_EXAMPLE: '1', ...extra } })
   const page = await app.firstWindow()
   if (screens === SCREENS) {
     await page.getByRole('button', { name: 'Start recording' }).click()
@@ -46,7 +46,7 @@ async function take(screens, extra) {
   }
   await app.evaluate(({ app: own }) => own.exit(0))
 }
-await Promise.all([take(SCREENS, {}), take(OFF, {}), take(WELCOME, { WORKTRACE_FIRST_START: '1' })])
+await Promise.all([take(SCREENS, {}), take(OFF, {}), take(WELCOME, { BINOM_FIRST_START: '1' })])
 
 if (process.argv[3] === 'sheets') {
   const app = await _electron.launch({ args: ['scripts/blank.cjs'] })

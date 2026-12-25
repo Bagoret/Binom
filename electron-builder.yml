@@ -1,15 +1,16 @@
-appId: app.worktrace.desktop
-productName: Worktrace
+appId: app.binom.desktop
+productName: Binom
 copyright: ''
 npmRebuild: false
 electronLanguages: [en]
 files: ['out/**', package.json]
 publish: null
+afterPack: scripts/sign.mjs
 mac:
   icon: build/icon.png
   category: public.app-category.productivity
-  # Signed for this computer only. Without an Apple account other Macs show a warning.
-  identity: '-'
+  # scripts/sign.mjs signs it, for this computer only. Without an Apple account other Macs show a warning.
+  identity: null
   hardenedRuntime: false
   target: [dmg]
   files: ['!node_modules/**']
@@ -17,7 +18,7 @@ mac:
     - { from: native/bin/front-window, to: front-window }
     - { from: native/bin/task-watcher, to: task-watcher }
   extendInfo:
-    NSAppleEventsUsageDescription: Worktrace reads the title and address of the page in front, to work out your tasks. Private windows stay hidden.
+    NSAppleEventsUsageDescription: Binom reads the title and address of the page in front, to work out your tasks. Private windows stay hidden.
 win:
   icon: build/icon.png
   target: [nsis]

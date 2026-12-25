@@ -31,7 +31,7 @@ export class MacProbe implements Probe {
 
   private restarted = 0
 
-  /** `mayReadTitles` is what macOS tells Worktrace itself. */
+  /** `mayReadTitles` is what macOS tells Binom itself. */
   constructor(private readonly program: string, private readonly mayReadTitles: () => boolean = () => false) {}
 
   async read(): Promise<Reading> {

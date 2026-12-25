@@ -39,7 +39,7 @@ describe('a page read through Accessibility', () => {
   })
 })
 
-describe('what Worktrace may not see yet', () => {
+describe('what Binom may not see yet', () => {
   const chrome = { appId: CHROME, name: 'Google Chrome', access: 'open' as const, visible: null }
   it('names titles and each browser at the same time', () => {
     expect(missingAccess('missing', [chrome, { ...chrome, appId: 'b', name: 'Brave', access: 'denied' }])).toEqual([

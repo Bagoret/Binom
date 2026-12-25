@@ -12,7 +12,7 @@ let folder: string
 let store: Store
 let journal: Journal
 beforeEach(() => {
-  folder = join(mkdtempSync(join(tmpdir(), 'worktrace-')), 'data')
+  folder = join(mkdtempSync(join(tmpdir(), 'binom-')), 'data')
   store = new Store(folder)
   journal = new Journal(store)
 })
@@ -41,7 +41,7 @@ describe('Store', () => {
   it('refuses data of a newer version', async () => {
     store.close()
     const { DatabaseSync } = await import('node:sqlite')
-    const db = new DatabaseSync(join(folder, 'worktrace.sqlite'))
+    const db = new DatabaseSync(join(folder, 'binom.sqlite'))
     db.exec('PRAGMA user_version = 99')
     db.close()
     expect(() => new Store(folder)).toThrow('newer')

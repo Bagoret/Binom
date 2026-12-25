@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
-const packaged = process.env.WORKTRACE_APP
+const packaged = process.env.BINOM_APP
 let app: ElectronApplication
 let page: Page
 async function open(env: Record<string, string>): Promise<void> {
@@ -28,7 +28,7 @@ const choose = (label: string): Promise<void> => app.evaluate((_, name) =>
   (globalThis as unknown as { trayMenu: Electron.Menu }).trayMenu.items.find((item) => item.label === name)!.click(), label)
 
 test('first start goes through without any permission', async () => {
-  await open({ WORKTRACE_DATA: mkdtempSync(join(tmpdir(), 'worktrace-test-')) })
+  await open({ BINOM_DATA: mkdtempSync(join(tmpdir(), 'binom-test-')) })
   await expect(page.getByText('Never recorded')).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: /Go on without it|Continue/ }).click()
@@ -38,7 +38,7 @@ test('first start goes through without any permission', async () => {
 })
 
 test('Today names each missing permission and its button works', async () => {
-  await open({ WORKTRACE_EXAMPLE: '1', WORKTRACE_FIRST_START: '1' })
+  await open({ BINOM_EXAMPLE: '1', BINOM_FIRST_START: '1' })
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Go on without it' }).click()
   await page.getByRole('button', { name: 'Start recording' }).click()
@@ -56,10 +56,10 @@ test('Today names each missing permission and its button works', async () => {
 })
 
 test('the menu bar icon starts, pauses and says so', async () => {
-  await open({ WORKTRACE_EXAMPLE: '1' })
+  await open({ BINOM_EXAMPLE: '1' })
   await watchMenu()
   await page.getByRole('button', { name: 'Start recording' }).click()
-  await expect.poll(menuItems).toEqual(['Recording', 'Record a task', 'Pause', 'Pause for 1 hour', 'Open Worktrace', 'Quit'])
+  await expect.poll(menuItems).toEqual(['Recording', 'Record a task', 'Pause', 'Pause for 1 hour', 'Open Binom', 'Quit'])
   // The task that goes on gets its name after a few seconds.
   await expect(page.locator('.now')).toHaveText('Spring offer landing page', { timeout: 10_000 })
   await choose('Pause for 1 hour')
@@ -72,7 +72,7 @@ test('the menu bar icon starts, pauses and says so', async () => {
 })
 
 test('closing the window keeps recording and says so once', async () => {
-  await open({ WORKTRACE_EXAMPLE: '1' })
+  await open({ BINOM_EXAMPLE: '1' })
   await app.evaluate(({ dialog }) => {
     const said: string[] = []
     Object.assign(globalThis, { said })
@@ -94,13 +94,13 @@ test('closing the window keeps recording and says so once', async () => {
     }
     return { seen, said: (globalThis as unknown as { said: string[] }).said }
   })
-  expect(result).toEqual({ seen: [false, true, false, true], said: ['Worktrace keeps recording'] })
+  expect(result).toEqual({ seen: [false, true, false, true], said: ['Binom keeps recording'] })
   await expect(page.getByText('Recording now')).toBeVisible()
 })
 
 test('saves an SOP draft', async () => {
-  await open({ WORKTRACE_EXAMPLE: '1' })
-  const file = join(mkdtempSync(join(tmpdir(), 'worktrace-test-')), 'draft.md')
+  await open({ BINOM_EXAMPLE: '1' })
+  const file = join(mkdtempSync(join(tmpdir(), 'binom-test-')), 'draft.md')
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath })) as typeof dialog.showSaveDialog
   }, file)
@@ -113,7 +113,7 @@ test('saves an SOP draft', async () => {
 })
 
 test('corrections and deletion work from the window', async () => {
-  await open({ WORKTRACE_EXAMPLE: '1' })
+  await open({ BINOM_EXAMPLE: '1' })
   await page.locator('.row').nth(2).click()
   await page.getByLabel('Name', { exact: true }).fill('Landing page text')
   await page.getByRole('button', { name: 'Save' }).click()

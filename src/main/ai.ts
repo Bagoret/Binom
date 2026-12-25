@@ -4,7 +4,7 @@ import { CATEGORIES, isCategory, type Category, type TaskBlock } from '../core/t
 import type { Journal } from './journal'
 import type { Store } from './store'
 
-/** The only address that Worktrace ever talks to, and only if the user turned it on. */
+/** The only address that Binom ever talks to, and only if the user turned it on. */
 const OLLAMA = 'http://127.0.0.1:11434'
 /** Before that a block can still grow. */
 const SETTLED = 15 * MINUTE

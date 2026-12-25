@@ -3,7 +3,7 @@
 //                       "seen" is a browser window as Accessibility shows it. It may be private: src/core/browser.ts decides
 //   check BUNDLE_ID     may we ask this browser for its address? Never shows a question
 //   ask BUNDLE_ID       the same, and macOS asks the person if that is still open
-//   screen              may Worktrace take pictures of windows? Never shows a question
+//   screen              may Binom take pictures of windows? Never shows a question
 //   ask-screen          the same, and macOS asks the person if that is still open
 //   icon PATH           the icon of an app, as PNG in base64
 // It never reads what is typed, the clipboard, the content of a page, and takes no picture.
@@ -80,7 +80,7 @@ int main(void) {
           fflush(stdout);
         } });
       }
-      exit(0); // Worktrace is gone
+      exit(0); // Binom is gone
     });
     NSRunLoop *loop = NSRunLoop.mainRunLoop;
     [loop addPort:[NSMachPort port] forMode:NSDefaultRunLoopMode];

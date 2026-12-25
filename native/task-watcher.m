@@ -67,7 +67,7 @@ static id focusOf(pid_t pid) {
 
 static void tell(NSString *what, pid_t pid, id element, const CGPoint *point, NSDictionary *more) {
   NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-  if (!app || pid == getppid() || pid == getpid()) return; // Worktrace itself
+  if (!app || pid == getppid() || pid == getpid()) return; // Binom itself
   id focus = focusOf(pid);
   id window = valueOf(element, kAXWindowAttribute) ?: frontWindow(pid);
   Place place = placeOf(pid, point);

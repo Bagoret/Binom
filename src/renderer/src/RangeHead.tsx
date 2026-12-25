@@ -15,7 +15,7 @@ export function RangePage({ name, range, children }: { name: string; range: Retu
           <DateNav day={range.from} today={range.today} step={range.span === 'week' ? 7 : 1} unit={range.span} onChange={range.go} />
         </div>
       </header>
-      {failed && <Empty title="This could not be read"><p>Choose another day and come back, or restart Worktrace.</p></Empty>}
+      {failed && <Empty title="This could not be read"><p>Choose another day and come back, or restart Binom.</p></Empty>}
       {!failed && data && (data.active === 0
         ? <Empty title={`Nothing recorded ${range.span === 'week' ? 'in this week' : 'on this day'}`}><p>Go back to an earlier {range.span}, or start recording under Today.</p></Empty>
         : children)}

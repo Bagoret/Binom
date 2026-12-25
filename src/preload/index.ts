@@ -8,19 +8,19 @@ const METHODS: Method[] = [
   'removeStep', 'removePictures', 'coverPicture', 'setVaries', 'writeSop', 'saveSop', 'removeRecording', 'saveRecording',
 ]
 const api = Object.fromEntries(METHODS.map((method) =>
-  [method, (...values: unknown[]) => ipcRenderer.invoke(`worktrace:${method}`, ...values)])) as unknown as Api
+  [method, (...values: unknown[]) => ipcRenderer.invoke(`binom:${method}`, ...values)])) as unknown as Api
 
-contextBridge.exposeInMainWorld('worktrace', {
+contextBridge.exposeInMainWorld('binom', {
   ...api,
   onChange(listener: () => void): () => void {
     const call = (): void => listener()
-    ipcRenderer.on('worktrace:changed', call)
-    return () => ipcRenderer.off('worktrace:changed', call)
+    ipcRenderer.on('binom:changed', call)
+    return () => ipcRenderer.off('binom:changed', call)
   },
   /** A recording is done and wants its review. */
   onReview(listener: (id: number) => void): () => void {
     const call = (_event: unknown, id: number): void => listener(id)
-    ipcRenderer.on('worktrace:review', call)
-    return () => ipcRenderer.off('worktrace:review', call)
+    ipcRenderer.on('binom:review', call)
+    return () => ipcRenderer.off('binom:review', call)
   },
 })

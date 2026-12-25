@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
-const packaged = process.env.WORKTRACE_APP
+const packaged = process.env.BINOM_APP
 let app: ElectronApplication
 let page: Page
 test.beforeEach(async () => {
-  const env = { ...process.env, WORKTRACE_EXAMPLE: '1' } as Record<string, string>
+  const env = { ...process.env, BINOM_EXAMPLE: '1' } as Record<string, string>
   app = await _electron.launch(packaged ? { executablePath: packaged, env } : { args: ['.'], env })
   page = await app.firstWindow()
 })
@@ -68,7 +68,7 @@ test('from recording a task to a finished SOP on disk', async () => {
   await page.getByRole('button', { name: 'Keep them' }).click()
 
   // On disk, as Markdown with pictures and JSON, and as PDF
-  const folder = mkdtempSync(join(tmpdir(), 'worktrace-test-'))
+  const folder = mkdtempSync(join(tmpdir(), 'binom-test-'))
   const saveTo = (filePath: string): Promise<void> => app.evaluate(({ dialog }, path) => {
     dialog.showSaveDialog = (() => Promise.resolve({ canceled: false, filePath: path })) as typeof dialog.showSaveDialog
   }, filePath)

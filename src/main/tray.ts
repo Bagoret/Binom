@@ -49,7 +49,7 @@ export function createTray(deps: TrayDeps): { update(): void } {
     if (`${text} ${task}` === shown) return
     shown = `${text} ${task}`
     tray.setImage(status === 'on' || task === 'running' ? on : off)
-    tray.setToolTip(`Worktrace: ${text}`)
+    tray.setToolTip(`Binom: ${text}`)
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: text, enabled: false },
       { type: 'separator' },
@@ -57,7 +57,7 @@ export function createTray(deps: TrayDeps): { update(): void } {
       { label: status === 'on' ? 'Pause' : 'Start recording', click: deps.toggle },
       { label: 'Pause for 1 hour', enabled: status === 'on', click: deps.hour },
       { type: 'separator' },
-      { label: 'Open Worktrace', click: deps.open },
+      { label: 'Open Binom', click: deps.open },
       { label: 'Quit', click: deps.quit },
     ]))
   }

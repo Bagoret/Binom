@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { Api, AppState } from '../../core/api'
 
 declare global {
-  interface Window { worktrace: Api & { onChange(listener: () => void): () => void; onReview(listener: (id: number) => void): () => void } }
+  interface Window { binom: Api & { onChange(listener: () => void): () => void; onReview(listener: (id: number) => void): () => void } }
 }
-export const api = window.worktrace
+export const api = window.binom
 
 /** While it records, the lists follow at this pace. The state itself follows at once. */
 const PACE = 10_000

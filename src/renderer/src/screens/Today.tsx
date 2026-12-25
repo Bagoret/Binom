@@ -13,13 +13,13 @@ function Recorder() {
   const { status, current, currentTask, away } = state
   const isOn = status === 'on'
   let title = 'Not recording'
-  let text = 'Start it, and Worktrace notes which app and page you use.'
+  let text = 'Start it, and Binom notes which app and page you use.'
   if (status === 'paused' && state.pausedUntil) {
     title = `Paused until ${clock(state.pausedUntil, state.offset)}`
     text = 'It starts again by itself.'
   } else if (isOn && state.failing) {
     title = 'Cannot see the active app'
-    text = 'Worktrace keeps trying. If this stays, quit it in the menu bar and open it again.'
+    text = 'Binom keeps trying. If this stays, quit it in the menu bar and open it again.'
   } else if (isOn && away) {
     title = 'Waiting for you'
     text = 'No input for 3 minutes. It goes on when you are back.'
@@ -103,7 +103,7 @@ export function Today() {
         </header>
         {isToday && <Recorder />}
         {isToday && state.status === 'on' && <Missing />}
-        {failed && <Empty title="This day could not be read"><p>Choose the day again, or restart Worktrace.</p></Empty>}
+        {failed && <Empty title="This day could not be read"><p>Choose the day again, or restart Binom.</p></Empty>}
         {view && view.blocks.length === 0 && !failed && (
           <Empty title={isToday ? 'Nothing recorded today' : 'Nothing recorded on this day'}>
             {isToday

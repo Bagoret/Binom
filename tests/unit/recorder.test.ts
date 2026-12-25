@@ -26,7 +26,7 @@ const ticks = async (count: number): Promise<void> => {
 const seconds = (): number[] => store.sessions('2026-03-02').map(({ start, end }) => (end - start) / 1000)
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'worktrace-'))
+  folder = mkdtempSync(join(tmpdir(), 'binom-'))
   store = new Store(folder)
   ;[now, idle, front] = [MONDAY, 0, () => Promise.resolve(word)]
   recorder = make()

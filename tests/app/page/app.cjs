@@ -3,7 +3,7 @@ const { app, BrowserWindow } = require('electron')
 const { mkdtempSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
-app.setPath('userData', mkdtempSync(join(tmpdir(), 'worktrace-page-')))
+app.setPath('userData', mkdtempSync(join(tmpdir(), 'binom-page-')))
 globalThis.look = (x, y) => JSON.parse(require('../../../native/bin/test-addon.node')(x, y))
 void app.whenReady().then(async () => {
   const window = new BrowserWindow({ width: 900, height: 760, show: false })

@@ -264,7 +264,7 @@ ${list('Before you start', sop.before)}<h2>Steps</h2>${steps}${list('Points to c
 export function sopJson(sop: Sop, recording: Recording): string {
   const facts = new Map(recording.steps.map((step) => [step.id, step]))
   return JSON.stringify({
-    format: 'worktrace-sop-1', title: sop.title, purpose: sop.purpose, status: sop.isApproved ? 'approved' : 'draft', before: sop.before, result: sop.result,
+    format: 'binom-sop-1', title: sop.title, purpose: sop.purpose, status: sop.isApproved ? 'approved' : 'draft', before: sop.before, result: sop.result,
     steps: sop.steps.map((step, i) => {
       const fact = facts.get(step.id)!
       return {

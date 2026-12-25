@@ -52,7 +52,7 @@ export function Repeats() {
   return (
     <div className="page">
       <header><div><h1>Repeated work</h1><p className="quiet">Work that came back at least 3 times in the last {data?.days ?? 60} days, the most time first. A good place to look for something to automate.</p></div></header>
-      {failed && <Empty title="This could not be read"><p>Go to another screen and come back, or restart Worktrace.</p></Empty>}
+      {failed && <Empty title="This could not be read"><p>Go to another screen and come back, or restart Binom.</p></Empty>}
       {data && data.repeats.length === 0 && !failed && (
         <Empty title="Nothing has come back three times yet"><p>Keep recording for a few days. Work that you do again and again appears here with its usual steps.</p></Empty>
       )}

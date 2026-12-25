@@ -20,19 +20,20 @@ import { MacProbe, OtherProbe, type Probe } from './probe'
 import { Recorder } from './recorder'
 import { Recordings } from './recordings'
 import { loadSettings, readSettings } from './settings'
-import { oldestKept, Store } from './store'
+import { FILE, oldestKept, Store } from './store'
+import { OLD_NAME, takeOldData } from './old-data'
 import { TaskRecorder } from './task-recorder'
 import { createTray } from './tray'
 import { MacWatcher } from './watcher'
 
 const isMac = process.platform === 'darwin'
-const example = process.env.WORKTRACE_EXAMPLE === '1' || process.argv.includes('--example')
+const example = process.env.BINOM_EXAMPLE === '1' || process.argv.includes('--example')
 const DEV_PAGE = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
 const PAGE = DEV_PAGE ?? pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href
 
 // Example data never comes near the user's own.
-if (example) app.setPath('userData', mkdtempSync(join(tmpdir(), 'worktrace-example-')))
-else if (process.env.WORKTRACE_DATA) app.setPath('userData', process.env.WORKTRACE_DATA)
+if (example) app.setPath('userData', mkdtempSync(join(tmpdir(), 'binom-example-')))
+else if (process.env.BINOM_DATA) app.setPath('userData', process.env.BINOM_DATA)
 
 app.enableSandbox()
 for (const name of ['disable-background-networking', 'disable-component-update', 'disable-domain-reliability', 'no-pings']) {
@@ -50,10 +51,12 @@ const mayReadTitles = (): boolean => !isMac || systemPreferences.isTrustedAccess
 
 function run(): void {
   const folder = join(app.getPath('userData'), 'data')
+  const oldFolder = process.env.BINOM_DATA ? process.env.BINOM_OLD_DATA : app.isPackaged ? join(app.getPath('appData'), OLD_NAME, 'data') : undefined
+  if (!example && oldFolder) takeOldData(oldFolder, folder, FILE)
   const store = new Store(folder)
   if (example) {
     fillExample(store)
-    if (process.env.WORKTRACE_FIRST_START !== '1') store.setSetting('welcomed', true)
+    if (process.env.BINOM_FIRST_START !== '1') store.setSetting('welcomed', true)
   }
   let settings = loadSettings(store)
   const journal = new Journal(store)
@@ -65,11 +68,11 @@ function run(): void {
 
   const program = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'native/bin', name))
   const helper = isMac ? new MacProbe(program('front-window'), mayReadTitles) : null
-  const probe: Probe = example ? new ExampleProbe(process.env.WORKTRACE_FIRST_START === '1' ? 'open' : 'granted') : helper ?? new OtherProbe()
+  const probe: Probe = example ? new ExampleProbe(process.env.BINOM_FIRST_START === '1' ? 'open' : 'granted') : helper ?? new OtherProbe()
   const recorder = new Recorder({
     store, probe, now, offset, exclusions: () => settings,
     // The variable is for trials on a computer where nobody types.
-    idleSeconds: () => (example || process.env.WORKTRACE_NEVER_IDLE === '1' ? 0 : powerMonitor.getSystemIdleTime()),
+    idleSeconds: () => (example || process.env.BINOM_NEVER_IDLE === '1' ? 0 : powerMonitor.getSystemIdleTime()),
     changed: () => changed(), ignored: ['com.apple.loginwindow', 'com.apple.ScreenSaver.Engine', 'lockapp.exe'],
   })
 
@@ -89,7 +92,7 @@ function run(): void {
 
   const permissionForTitles = (): AppState['titles'] => {
     if (!isMac) return 'not needed'
-    if (example) return process.env.WORKTRACE_FIRST_START === '1' ? 'missing' : 'granted'
+    if (example) return process.env.BINOM_FIRST_START === '1' ? 'missing' : 'granted'
     return mayReadTitles() ? 'granted' : 'missing'
   }
 
@@ -123,7 +126,7 @@ function run(): void {
 
   function changed(): void {
     tray.update()
-    for (const one of [window, bar]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('worktrace:changed')
+    for (const one of [window, bar]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('binom:changed')
     if (bar && !tasks?.state()) { // it ended by itself
       closeBar()
       show()
@@ -138,7 +141,7 @@ function run(): void {
     bar = new BrowserWindow({
       width, height, x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y + workArea.height - height - 16,
       show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Recording a task',
-      // A panel takes clicks without bringing Worktrace to the front.
+      // A panel takes clicks without bringing Binom to the front.
       ...(isMac ? { type: 'panel' } : {}), backgroundColor: nativeTheme.shouldUseDarkColors ? '#262629' : '#ffffff', webPreferences,
     })
     bar.setAlwaysOnTop(true, 'floating')
@@ -165,7 +168,7 @@ function run(): void {
     closeBar()
     const id = await tasks.stop()
     show()
-    const tell = (): void => { if (id !== null) window?.webContents.send('worktrace:review', id) }
+    const tell = (): void => { if (id !== null) window?.webContents.send('binom:review', id) }
     if (window?.webContents.isLoading()) window.webContents.once('did-finish-load', () => setTimeout(tell, 500))
     else tell()
   }
@@ -192,7 +195,7 @@ function run(): void {
       return
     }
     window = new BrowserWindow({
-      width: 1200, height: 800, minWidth: 820, minHeight: 560, show: false, title: 'Worktrace',
+      width: 1200, height: 800, minWidth: 820, minHeight: 560, show: false, title: 'Binom',
       ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 20, y: 20 } } : { autoHideMenuBar: true }),
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff',
       webPreferences,
@@ -206,7 +209,7 @@ function run(): void {
       if (recorder.status !== 'on' || store.setting('closeSaid') === true) return
       store.setSetting('closeSaid', true)
       void dialog.showMessageBox({
-        message: 'Worktrace keeps recording', buttons: ['OK', 'Pause recording'], defaultId: 0, cancelId: 0,
+        message: 'Binom keeps recording', buttons: ['OK', 'Pause recording'], defaultId: 0, cancelId: 0,
         detail: `Its icon in the ${isMac ? 'menu bar' : 'notification area'} shows the state. There you can pause it, open this window or quit.`,
       }).then(({ response }) => { if (response === 1) recorder.stop() })
     })
@@ -274,7 +277,7 @@ function run(): void {
       if (!isMac || example) return
       const page = { titles: 'Privacy_Accessibility', browser: 'Privacy_Automation', pictures: 'Privacy_ScreenCapture' }[which]
       if (which === 'pictures' && await helper?.mayTakePictures(true)) return
-      // Puts Worktrace into the list, so that the user finds it there.
+      // Puts Binom into the list, so that the user finds it there.
       if (which === 'titles') systemPreferences.isTrustedAccessibilityClient(true)
       await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`)
     },
@@ -283,7 +286,7 @@ function run(): void {
     deleteLastHour: async () => { recorder.restart(); store.deleteSince(now() - HOUR); changed() },
     deleteEverything: async () => {
       const { response } = await dialog.showMessageBox({
-        type: 'warning', message: 'Delete everything that Worktrace has recorded?', buttons: ['Cancel', 'Delete everything'],
+        type: 'warning', message: 'Delete everything that Binom has recorded?', buttons: ['Cancel', 'Delete everything'],
         defaultId: 0, cancelId: 0, detail: 'All days, tasks, corrections, recorded tasks, their pictures and SOPs go. Your settings stay. This cannot be undone.',
       })
       if (response !== 1) return false
@@ -376,7 +379,7 @@ function run(): void {
 if (!example && !app.requestSingleInstanceLock()) app.quit()
 else {
   void app.whenReady().then(run).catch((error: unknown) => {
-    dialog.showErrorBox('Worktrace could not start', error instanceof Error ? error.message : String(error))
+    dialog.showErrorBox('Binom could not start', error instanceof Error ? error.message : String(error))
     app.exit(1)
   })
 }

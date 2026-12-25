@@ -16,11 +16,11 @@ export function sopDraft(repeat: Repeat, today: string): string {
   return `# SOP draft: ${plain(repeat.name)}
 
 - Category: ${repeat.category}
-- Written by Worktrace on ${today}
+- Written by Binom on ${today}
 - Status: draft, not checked by a person
 
 > This draft holds the apps and pages that were used, and their usual order. It does not hold
-> clicks, typed text or decisions, because Worktrace does not record them. Add these by hand before
+> clicks, typed text or decisions, because Binom does not record them. Add these by hand before
 > anybody, or any program, works from it.
 
 ## Why this is worth writing down

@@ -20,11 +20,11 @@ export function Sops() {
   return (
     <div className="page">
       <header>
-        <div><h1>SOPs</h1><p className="quiet">Do a task once while Worktrace watches. It writes down each step, with a picture, so that others can repeat it.</p></div>
+        <div><h1>SOPs</h1><p className="quiet">Do a task once while Binom watches. It writes down each step, with a picture, so that others can repeat it.</p></div>
         {state.tasks && data && data.rows.length > 0 && <button className="big-button main-button" onClick={() => startTask()}><Circle size={13} fill="currentColor" aria-hidden />Record a task</button>}
       </header>
       {state.tasks?.problem && <p className="check-this">The last recording ended by itself: {state.tasks.problem}. The steps until then are kept.</p>}
-      {failed && <Empty title="This could not be read"><p>Go to another screen and come back, or restart Worktrace.</p></Empty>}
+      {failed && <Empty title="This could not be read"><p>Go to another screen and come back, or restart Binom.</p></Empty>}
       {data && data.rows.length === 0 && (
         <Empty title="No SOP yet">
           <p>{state.tasks ? 'Press the button, do the task as you always do it, then press Stop. You check everything before the SOP is written.' : 'Recording a task works on macOS only for now.'}</p>
