@@ -59,7 +59,7 @@ test('the menu bar icon starts, pauses and says so', async () => {
   await open({ WORKTRACE_EXAMPLE: '1' })
   await watchMenu()
   await page.getByRole('button', { name: 'Start recording' }).click()
-  await expect.poll(menuItems).toEqual(['Recording', 'Pause', 'Pause for 1 hour', 'Open Worktrace', 'Quit'])
+  await expect.poll(menuItems).toEqual(['Recording', 'Record a task', 'Pause', 'Pause for 1 hour', 'Open Worktrace', 'Quit'])
   // The task that goes on gets its name after a few seconds.
   await expect(page.locator('.now')).toHaveText('Spring offer landing page', { timeout: 10_000 })
   await choose('Pause for 1 hour')

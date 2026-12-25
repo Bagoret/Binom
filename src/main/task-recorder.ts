@@ -18,11 +18,17 @@ export interface TaskRecorderDeps {
   changed(): void
 }
 
+/** How long Stop waits for the last picture, in milliseconds. */
+const LAST_PICTURE = 2500
+
 /** Records one task, step by step, until the user stops it. */
 export class TaskRecorder {
   /** why the last recording ended by itself */
   problem: string | null = null
   private running: { id: number; name: string; steps: Step[]; nextId: number; since: number | null; before: number } | null = null
+
+  /** pictures on their way */
+  private readonly shots = new Set<Promise<void>>()
 
   constructor(private readonly deps: TaskRecorderDeps) {}
 
@@ -70,7 +76,10 @@ export class TaskRecorder {
   /** The id for the review, or null if nothing was recorded. */
   async stop(): Promise<number | null> {
     if (!this.running) return null
+    this.running.before = this.elapsed()
+    this.running.since = null // nothing more is taken
     const end = await this.deps.front().catch(() => null)
+    await Promise.race([Promise.all(this.shots), new Promise((resolve) => { setTimeout(resolve, LAST_PICTURE).unref() })])
     return this.finish(end)
   }
 
@@ -91,7 +100,10 @@ export class TaskRecorder {
     if (!running || running.since === null) return
     const { steps, picture } = addEvent(running.steps, event, this.deps.exclusions(), running.nextId)
     if (steps === running.steps) return
-    if (picture !== null && this.deps.mayTakePictures()) void this.shoot(running.id, picture, number)
+    if (picture !== null && this.deps.mayTakePictures()) {
+      const shot = this.shoot(running.id, picture, number).catch(() => undefined).finally(() => this.shots.delete(shot))
+      this.shots.add(shot)
+    }
     this.keep(steps)
   }
 

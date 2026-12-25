@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { Api, AppState } from '../../core/api'
 
 declare global {
-  interface Window { worktrace: Api & { onChange(listener: () => void): () => void } }
+  interface Window { worktrace: Api & { onChange(listener: () => void): () => void; onReview(listener: (id: number) => void): () => void } }
 }
 export const api = window.worktrace
 
@@ -16,6 +16,11 @@ export interface Shared {
   /** does something, reads the lists again, and tells the user if it did not work */
   act(work: () => Promise<unknown>, done?: string): Promise<void>
   say(text: string, bad?: boolean): void
+  /** opens the dialog that starts to record a task */
+  startTask(name?: string): void
+  /** the recorded task that is open under SOPs */
+  recording: number | null
+  openRecording(id: number | null): void
 }
 export const SharedContext = createContext<Shared | null>(null)
 export function useShared(): Shared {

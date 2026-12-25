@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react'
+import { Circle, Pause, Play } from 'lucide-react'
 import { useState } from 'react'
 import type { BlockView } from '../../../core/api'
 import { addDays, clock, duration, HOUR, midnightBefore } from '../../../core/time'
@@ -83,7 +83,7 @@ function Timeline({ blocks, selected, onSelect }: { blocks: BlockView[]; selecte
 }
 
 export function Today() {
-  const { state, version } = useShared()
+  const { state, version, startTask } = useShared()
   const [chosen, setChosen] = useState<string | null>(null) // null follows the clock over midnight
   const [selected, setSelected] = useState<number | null>(null)
   const day = chosen ?? state.today
@@ -96,7 +96,10 @@ export function Today() {
       <div className="page">
         <header>
           <div><h1>{dayName(day, state.today)}</h1><p className="quiet">{day >= addDays(state.today, -1) ? longDate(day) : plainDate(day)}</p></div>
-          <DateNav day={day} today={state.today} onChange={go} />
+          <div className="head-tools">
+            {state.tasks && <button className="quiet-button" onClick={() => startTask()}><Circle size={12} fill="currentColor" className="red" aria-hidden />Record a task</button>}
+            <DateNav day={day} today={state.today} onChange={go} />
+          </div>
         </header>
         {isToday && <Recorder />}
         {isToday && state.status === 'on' && <Missing />}

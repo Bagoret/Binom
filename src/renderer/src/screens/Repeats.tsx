@@ -7,7 +7,7 @@ import { colour, plural, shortDate } from '../format'
 import { CategoryTag, Empty } from '../parts'
 
 function Evidence({ repeat }: { repeat: Repeat }) {
-  const { act, say } = useShared()
+  const { state, act, say, startTask } = useShared()
   const save = (): Promise<void> => act(async () => {
     const path = await api.exportSop(repeat.id)
     if (path) say(`Saved as ${path.split(/[\\/]/).at(-1)}`)
@@ -36,8 +36,9 @@ function Evidence({ repeat }: { repeat: Repeat }) {
         </ul>
       </div>
       <div className="evidence-foot">
-        <p className="quiet">The draft lists apps and pages in their usual order. Clicks and typing are not recorded, so you add those.</p>
-        <button className="main-button" onClick={() => void save()}><FileDown size={16} aria-hidden />Save as SOP draft</button>
+        <p className="quiet">Record it once to get an SOP with each click and a picture. The draft only lists apps and pages in their usual order.</p>
+        {state.tasks && <button className="main-button" onClick={() => startTask(repeat.name)}>Record this task</button>}
+        <button className="quiet-button" onClick={() => void save()}><FileDown size={16} aria-hidden />Save as SOP draft</button>
       </div>
     </div>
   )

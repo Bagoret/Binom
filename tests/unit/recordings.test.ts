@@ -104,6 +104,21 @@ describe('recording a task', () => {
     await settle()
     expect(files(id)).toEqual([])
   })
+  it('waits for the last picture when stopped right after a click', async () => {
+    const id = await recorder.start('')
+    let done!: () => void
+    watcher.shoot = (_number, path) => new Promise((resolve) => {
+      done = () => { if (watcher.isRunning) writeFileSync(path, 'x'); resolve(watcher.isRunning ? { width: 1, height: 1, mark: null } : null) }
+    })
+    watcher.send(click('Save'), 1)
+    const stopped = recorder.stop()
+    watcher.send(click('Too late'), 2)
+    await settle()
+    done()
+    expect(await stopped).toBe(id)
+    expect(recordings.get(id)!.steps).toHaveLength(1)
+    expect(recordings.get(id)!.steps[0]!.picture).toMatchObject({ file: '1.jpg' })
+  })
   it('keeps the steps when the helper ends, and says why', async () => {
     const id = await recorder.start('')
     watcher.send(click('New'), 1)

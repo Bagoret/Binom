@@ -1,27 +1,35 @@
-import { AppWindow, CalendarDays, ListTodo, Repeat2, Settings as Gear, type LucideIcon } from 'lucide-react'
+import { AppWindow, CalendarDays, FileText, ListTodo, Repeat2, Settings as Gear, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { clock } from '../../core/time'
-import { SharedContext, useAppState, type Shared } from './api'
+import { api, SharedContext, useAppState, type Shared } from './api'
 import { Apps } from './screens/Apps'
 import { Repeats } from './screens/Repeats'
 import { Settings } from './screens/Settings'
+import { Sops } from './screens/Sops'
 import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
 import { Welcome } from './screens/Welcome'
+import { StartTask } from './StartTask'
 
-const SCREENS: { id: string; label: string; icon: LucideIcon; screen: () => React.JSX.Element }[] = [
+const SCREENS: { id: string; label: string; icon: LucideIcon; screen: () => React.JSX.Element | null }[] = [
   { id: 'today', label: 'Today', icon: CalendarDays, screen: Today },
   { id: 'tasks', label: 'Tasks', icon: ListTodo, screen: Tasks },
   { id: 'apps', label: 'Apps', icon: AppWindow, screen: Apps },
   { id: 'repeats', label: 'Repeated work', icon: Repeat2, screen: Repeats },
+  { id: 'sops', label: 'SOPs', icon: FileText, screen: Sops },
   { id: 'settings', label: 'Settings', icon: Gear, screen: Settings },
 ]
 
 export function App() {
   const { state, version, refresh } = useAppState()
   const [screen, setScreen] = useState('today')
+  const [task, setTask] = useState<string | null>(null)
+  const [recording, setRecording] = useState<number | null>(null)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
-  
+  const openRecording = useCallback((id: number | null) => { setRecording(id); setScreen('sops') }, [])
+  const startTask = useCallback((name = '') => setTask(name), [])
+  useEffect(() => api.onReview((id) => { void refresh().then(() => openRecording(id)) }), [refresh, openRecording])
+
   const say = useCallback((text: string, bad = false) => {
     setNote({ text, bad })
   }, [])
@@ -39,8 +47,8 @@ export function App() {
       say('That did not work. Nothing was changed. Please try again.', true)
     }
   }, [refresh, say])
-  const shared = useMemo<Shared | null>(() => state && { state, version, act, say }, [state, version, act, say])
-  useEffect(() => { document.querySelector('main')?.scrollTo(0, 0) }, [screen])
+  const shared = useMemo<Shared | null>(() => state && { state, version, act, say, startTask, recording, openRecording }, [state, version, act, say, startTask, recording, openRecording])
+  useEffect(() => { document.querySelector('main')?.scrollTo(0, 0) }, [screen, recording])
 
   if (!shared || !state) return null
   if (!state.welcomed) return <SharedContext value={shared}><Welcome /></SharedContext>
@@ -52,7 +60,7 @@ export function App() {
           <div className="drag" />
           <nav aria-label="Screens">
             {SCREENS.map(({ id, label, icon: Icon }) => (
-              <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => setScreen(id)}>
+              <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => { setScreen(id); setRecording(null) }}>
                 <Icon size={17} aria-hidden />{label}
               </button>
             ))}
@@ -64,6 +72,7 @@ export function App() {
           </p>
         </aside>
         <main><Screen /></main>
+        {task !== null && <StartTask name={task} onClose={() => setTask(null)} />}
         <div className="notes" role="status" aria-live="polite">
           {note && <p className={note.bad ? 'bad' : ''}>{note.text}</p>}
         </div>

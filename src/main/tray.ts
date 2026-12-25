@@ -28,6 +28,9 @@ interface TrayDeps {
   pausedUntil(): number | null
   offset(): number
   toggle(): void
+  /** null if tasks cannot be recorded here */
+  task(): 'none' | 'running' | null
+  toggleTask(): void
   hour(): void
   open(): void
   quit(): void
@@ -42,13 +45,15 @@ export function createTray(deps: TrayDeps): { update(): void } {
     const until = deps.pausedUntil()
     const text = status === 'on' ? 'Recording'
       : until === null ? 'Not recording' : `Paused until ${clock(until, deps.offset())}`
-    if (text === shown) return
-    shown = text
-    tray.setImage(status === 'on' ? on : off)
+    const task = deps.task()
+    if (`${text} ${task}` === shown) return
+    shown = `${text} ${task}`
+    tray.setImage(status === 'on' || task === 'running' ? on : off)
     tray.setToolTip(`Worktrace: ${text}`)
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: text, enabled: false },
       { type: 'separator' },
+      ...(task ? [{ label: task === 'running' ? 'Stop recording the task' : 'Record a task', click: deps.toggleTask }, { type: 'separator' as const }] : []),
       { label: status === 'on' ? 'Pause' : 'Start recording', click: deps.toggle },
       { label: 'Pause for 1 hour', enabled: status === 'on', click: deps.hour },
       { type: 'separator' },

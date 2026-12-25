@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import type { Area } from '../core/steps'
 import type { Api, Method } from '../core/api'
 import { isDay } from '../core/time'
 import { isCategory } from '../core/types'
@@ -9,14 +10,26 @@ const oneOf = (...all: string[]): Check => (value) => all.includes(value as stri
 const text = (limit: number): Check => (value) =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= limit
 
+const isTrueFalse: Check = (value) => typeof value === 'boolean'
+const isPart = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 1
+const isArea: Check = (value) => {
+  const { x, y, w, h } = (value ?? {}) as Partial<Area>
+  return [x, y, w, h].every(isPart)
+}
+const isObject: Check = (value) => typeof value === 'object' && value !== null
+
 /** What each call may carry. A call with anything else is refused. */
 export const CHECKS: Record<Method, Check[]> = {
   state: [], day: [isDay], block: [id, isDay], range: [isDay, isDay], repeats: [], icon: [text(300)],
   record: [oneOf('start', 'stop', 'hour')], rename: [id, isDay, text(120)],
   recategorize: [id, isDay, isCategory], mergeUp: [id, isDay], split: [id],
-  saveSettings: [(value) => typeof value === 'object' && value !== null], welcomeDone: [],
-  openPermission: [oneOf('titles', 'browser')], askBrowser: [text(200)], aiStatus: [], deleteLastHour: [],
+  saveSettings: [isObject], welcomeDone: [],
+  openPermission: [oneOf('titles', 'browser', 'pictures')], askBrowser: [text(200)], aiStatus: [], deleteLastHour: [],
   deleteEverything: [], exportSop: [text(1000)],
+  taskStart: [(value) => typeof value === 'string' && value.length <= 120], taskPause: [isTrueFalse], taskNote: [text(500)], taskStop: [],
+  recordings: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
+  coverPicture: [id, id, isArea], setVaries: [id, id, isTrueFalse], writeSop: [id], saveSop: [id, isObject], removeRecording: [id],
+  saveRecording: [id, oneOf('markdown', 'pdf')],
 }
 
 export const isValid = (method: Method, values: unknown[]): boolean =>

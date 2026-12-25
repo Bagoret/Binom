@@ -13,7 +13,9 @@ mac:
   hardenedRuntime: false
   target: [dmg]
   files: ['!node_modules/**']
-  extraResources: [{ from: native/bin/front-window, to: front-window }]
+  extraResources:
+    - { from: native/bin/front-window, to: front-window }
+    - { from: native/bin/task-watcher, to: task-watcher }
   extendInfo:
     NSAppleEventsUsageDescription: Worktrace reads the title and address of the page in front, to work out your tasks. Private windows stay hidden.
 win:

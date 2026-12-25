@@ -3,21 +3,27 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
-  app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session, shell, systemPreferences,
+  app, BrowserWindow, dialog, globalShortcut, Menu, nativeTheme, powerMonitor, screen, session, shell, systemPreferences,
 } from 'electron'
 import type { Api, AppState } from '../core/api'
+import { toSample } from '../core/privacy'
 import { sopDraft, sopFileName } from '../core/sop'
 import { dayOf, HOUR, offsetAt, SECOND } from '../core/time'
 import { MAX_GAP } from '../core/tracker'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
+import { EXAMPLE_END, ExampleWatcher } from './example-task'
+import { coverPicture, saveRecording } from './export'
 import { serve } from './ipc'
 import { Journal } from './journal'
 import { MacProbe, OtherProbe, type Probe } from './probe'
 import { Recorder } from './recorder'
+import { Recordings } from './recordings'
 import { loadSettings, readSettings } from './settings'
 import { oldestKept, Store } from './store'
+import { TaskRecorder } from './task-recorder'
 import { createTray } from './tray'
+import { MacWatcher } from './watcher'
 
 const isMac = process.platform === 'darwin'
 const example = process.env.WORKTRACE_EXAMPLE === '1' || process.argv.includes('--example')
@@ -38,10 +44,13 @@ const now = (): number => (example ? EXAMPLE_NOW + Date.now() - started : Date.n
 const offset = (at: number): number => (example ? 0 : offsetAt(at))
 const today = (): string => (example ? EXAMPLE_TODAY : dayOf(now(), offset(now())))
 
+const STOP_KEYS = 'Control+Alt+S'
+
 const mayReadTitles = (): boolean => !isMac || systemPreferences.isTrustedAccessibilityClient(false)
 
 function run(): void {
-  const store = new Store(join(app.getPath('userData'), 'data'))
+  const folder = join(app.getPath('userData'), 'data')
+  const store = new Store(folder)
   if (example) {
     fillExample(store)
     if (process.env.WORKTRACE_FIRST_START !== '1') store.setSetting('welcomed', true)
@@ -50,11 +59,12 @@ function run(): void {
   const journal = new Journal(store)
   const ai = new AiNames(store, journal)
   let window: BrowserWindow | null = null
+  let bar: BrowserWindow | null = null
+  let pictures = false
   let quitting = false
 
-  const helper = isMac ? new MacProbe(app.isPackaged
-    ? join(process.resourcesPath, 'front-window')
-    : join(app.getAppPath(), 'native/bin/front-window'), mayReadTitles) : null
+  const program = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'native/bin', name))
+  const helper = isMac ? new MacProbe(program('front-window'), mayReadTitles) : null
   const probe: Probe = example ? new ExampleProbe(process.env.WORKTRACE_FIRST_START === '1' ? 'open' : 'granted') : helper ?? new OtherProbe()
   const recorder = new Recorder({
     store, probe, now, offset, exclusions: () => settings,
@@ -62,6 +72,20 @@ function run(): void {
     idleSeconds: () => (example || process.env.WORKTRACE_NEVER_IDLE === '1' ? 0 : powerMonitor.getSystemIdleTime()),
     changed: () => changed(), ignored: ['com.apple.loginwindow', 'com.apple.ScreenSaver.Engine', 'lockapp.exe'],
   })
+
+  const recordings = new Recordings(store, folder)
+  const tasks = isMac || example ? new TaskRecorder({
+    recordings, watcher: example ? new ExampleWatcher() : new MacWatcher(program('task-watcher')), now, exclusions: () => settings,
+    mayTakePictures: () => example || pictures,
+    front: async () => {
+      if (example) return EXAMPLE_END
+      const { window: front } = await probe.read()
+      if (!front || front.path.startsWith(process.execPath.split('/Contents/')[0]!)) return null
+      const { app: name, site, title, hidden } = toSample(front, settings)
+      return hidden ? null : { app: name, site, title }
+    },
+    changed: () => changed(),
+  }) : null
 
   const permissionForTitles = (): AppState['titles'] => {
     if (!isMac) return 'not needed'
@@ -82,6 +106,8 @@ function run(): void {
       currentTask: last ? { id: last.id, name: last.name, category: last.category } : null,
       titles: permissionForTitles(),
       browsers: recorder.browsers,
+      pictures: !isMac ? 'not needed' : example || pictures ? 'granted' : 'missing',
+      tasks: tasks && { running: tasks.state(), problem: tasks.problem, stopKeys: isMac ? '⌃⌥S' : 'Ctrl+Alt+S' },
       welcomed: store.setting('welcomed') === true, settings,
     }
   }
@@ -90,12 +116,67 @@ function run(): void {
     status: () => recorder.status, pausedUntil: () => recorder.pausedUntil,
     offset: () => offset(now()),
     toggle: () => { if (recorder.status === 'on') recorder.stop(); else begin() },
+    task: () => tasks && (tasks.state() ? 'running' : 'none'),
+    toggleTask: () => { void (tasks?.state() ? stopTask() : startTask('')).catch(() => show()) },
     hour: () => recorder.pauseForAnHour(), open: () => show(), quit: () => app.quit(),
   })
 
   function changed(): void {
     tray.update()
-    if (window && !window.isDestroyed() && window.isVisible()) window.webContents.send('worktrace:changed')
+    for (const one of [window, bar]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('worktrace:changed')
+    if (bar && !tasks?.state()) { // it ended by itself
+      closeBar()
+      show()
+    }
+  }
+
+  // A small bar that stays on top while a task is recorded.
+
+  function openBar(): void {
+    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const [width, height] = [470, 60]
+    bar = new BrowserWindow({
+      width, height, x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y + workArea.height - height - 16,
+      show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Recording a task',
+      // A panel takes clicks without bringing Worktrace to the front.
+      ...(isMac ? { type: 'panel' } : {}), backgroundColor: nativeTheme.shouldUseDarkColors ? '#262629' : '#ffffff', webPreferences,
+    })
+    bar.setAlwaysOnTop(true, 'floating')
+    bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+    keepInside(bar)
+    bar.once('ready-to-show', () => bar?.showInactive())
+    void bar.loadURL(`${PAGE}#bar`)
+  }
+  function closeBar(): void {
+    globalShortcut.unregister(STOP_KEYS)
+    bar?.destroy()
+    bar = null
+  }
+  async function startTask(name: string): Promise<void> {
+    if (!tasks || tasks.state()) return
+    if (helper && !example) pictures = await helper.mayTakePictures()
+    await tasks.start(name)
+    globalShortcut.register(STOP_KEYS, () => { void stopTask() })
+    openBar()
+    window?.hide()
+  }
+  async function stopTask(): Promise<void> {
+    if (!tasks) return
+    closeBar()
+    const id = await tasks.stop()
+    show()
+    const tell = (): void => { if (id !== null) window?.webContents.send('worktrace:review', id) }
+    if (window?.webContents.isLoading()) window.webContents.once('did-finish-load', () => setTimeout(tell, 500))
+    else tell()
+  }
+
+  const webPreferences = {
+    preload: join(import.meta.dirname, '../preload/index.cjs'), contextIsolation: true, sandbox: true,
+    nodeIntegration: false, spellcheck: false, devTools: !app.isPackaged,
+  }
+  function keepInside(one: BrowserWindow): void {
+    one.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    one.webContents.on('will-navigate', (event) => event.preventDefault())
   }
 
   /** Nothing is recorded before the user has seen what is recorded. */
@@ -114,10 +195,7 @@ function run(): void {
       width: 1200, height: 800, minWidth: 820, minHeight: 560, show: false, title: 'Worktrace',
       ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 20, y: 20 } } : { autoHideMenuBar: true }),
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff',
-      webPreferences: {
-        preload: join(import.meta.dirname, '../preload/index.cjs'), contextIsolation: true, sandbox: true,
-        nodeIntegration: false, spellcheck: false, devTools: !app.isPackaged,
-      },
+      webPreferences,
     })
     window.once('ready-to-show', () => window?.show())
     window.on('show', changed)
@@ -132,8 +210,7 @@ function run(): void {
         detail: `Its icon in the ${isMac ? 'menu bar' : 'notification area'} shows the state. There you can pause it, open this window or quit.`,
       }).then(({ response }) => { if (response === 1) recorder.stop() })
     })
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    window.webContents.on('will-navigate', (event) => event.preventDefault())
+    keepInside(window)
     void window.loadURL(PAGE)
   }
 
@@ -195,7 +272,8 @@ function run(): void {
     welcomeDone: async () => { store.setSetting('welcomed', true); recorder.start() },
     openPermission: async (which) => {
       if (!isMac || example) return
-      const page = which === 'titles' ? 'Privacy_Accessibility' : 'Privacy_Automation'
+      const page = { titles: 'Privacy_Accessibility', browser: 'Privacy_Automation', pictures: 'Privacy_ScreenCapture' }[which]
+      if (which === 'pictures' && await helper?.mayTakePictures(true)) return
       // Puts Worktrace into the list, so that the user finds it there.
       if (which === 'titles') systemPreferences.isTrustedAccessibilityClient(true)
       await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`)
@@ -206,10 +284,12 @@ function run(): void {
     deleteEverything: async () => {
       const { response } = await dialog.showMessageBox({
         type: 'warning', message: 'Delete everything that Worktrace has recorded?', buttons: ['Cancel', 'Delete everything'],
-        defaultId: 0, cancelId: 0, detail: 'All days, tasks and corrections go. Your settings stay. This cannot be undone.',
+        defaultId: 0, cancelId: 0, detail: 'All days, tasks, corrections, recorded tasks, their pictures and SOPs go. Your settings stay. This cannot be undone.',
       })
       if (response !== 1) return false
       recorder.restart()
+      if (tasks?.state()) { closeBar(); await tasks.stop() }
+      recordings.removeAll()
       store.deleteEverything()
       icons.clear()
       changed()
@@ -225,6 +305,24 @@ function run(): void {
       writeFileSync(filePath, sopDraft(repeat, today()))
       return filePath
     },
+    taskStart: startTask,
+    taskPause: async (isPaused) => tasks?.pause(isPaused),
+    taskNote: async (text) => tasks?.note(text),
+    taskStop: stopTask,
+    recordings: async () => recordings.list().filter(({ state: at }) => at !== 'recording'),
+    recording: async (id) => recordings.get(id),
+    picture: async (id, step) => {
+      const jpeg = recordings.picture(id, step)
+      return jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}`
+    },
+    removeStep: async (id, step) => { recordings.removeStep(id, step) },
+    removePictures: async (id, step) => { recordings.removePictures(id, step) },
+    coverPicture: async (id, step, area) => { coverPicture(recordings, id, step, area) },
+    setVaries: async (id, step, varies) => { recordings.change(id, (one) => { one.steps.find((each) => each.id === step)!.varies = varies }) },
+    writeSop: async (id) => { recordings.writeFacts(id); changed() },
+    saveSop: async (id, sop) => { if (!recordings.saveSop(id, sop)) throw new Error('Refused: this is no SOP of that recording') },
+    removeRecording: async (id) => { recordings.remove(id) },
+    saveRecording: (id, kind) => saveRecording(recordings, id, kind),
   }
   serve(api, (event) => event.senderFrame !== null && event.senderFrame.url.split('#')[0]!.startsWith(PAGE.split('#')[0]!))
 
@@ -249,14 +347,15 @@ function run(): void {
   app.on('second-instance', show)
   app.on('window-all-closed', () => undefined)
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { recorder.close(); helper?.close(); store.close() })
+  app.on('will-quit', () => { void tasks?.stop(); recorder.close(); helper?.close(); store.close() })
 
   // The first start and Settings show at once what was allowed, also while nothing is recorded.
   let access = ''
   setInterval(() => {
     if (!window?.isVisible()) return
-    void recorder.recheckBrowsers().catch(() => undefined).then(() => {
-      const next = `${permissionForTitles()} ${JSON.stringify(recorder.browsers)}`
+    const asked = helper && !example && !pictures ? helper.mayTakePictures().then((may) => { pictures = may }) : null
+    void Promise.all([recorder.recheckBrowsers(), asked]).catch(() => undefined).then(() => {
+      const next = `${permissionForTitles()} ${pictures} ${JSON.stringify(recorder.browsers)}`
       if (next !== access) changed()
       access = next
     })

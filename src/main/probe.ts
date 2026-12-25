@@ -51,6 +51,19 @@ export class MacProbe implements Probe {
     return icon && `data:image/png;base64,${icon}`
   }
 
+  /** Asked by a new process each time, because a running one does not notice when this was allowed. */
+  mayTakePictures(ask = false): Promise<boolean> {
+    return new Promise((resolve) => {
+      const child = spawn(this.program, [], { env: {} })
+      let text = ''
+      child.stdout.on('data', (data: Buffer) => { text += data.toString() })
+      child.on('error', () => resolve(false))
+      child.on('close', () => resolve(/"screen":(true|1)/.test(text)))
+      child.stdin.on('error', () => undefined)
+      child.stdin.end(ask ? 'ask-screen\n' : 'screen\n')
+    })
+  }
+
   async askBrowser(appId: string): Promise<Automation> {
     return ((await this.send(`ask ${appId}`, ASK_LIMIT)) as { automation: Automation }).automation
   }

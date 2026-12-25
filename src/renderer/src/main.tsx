@@ -1,6 +1,7 @@
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { Bar } from './Bar'
 import './style.css'
 
 class Safety extends Component<{ children: ReactNode }, { broken: boolean }> {
@@ -20,4 +21,4 @@ class Safety extends Component<{ children: ReactNode }, { broken: boolean }> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Safety><App /></Safety></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Safety>{window.location.hash === '#bar' ? <Bar /> : <App />}</Safety></StrictMode>)
