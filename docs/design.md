@@ -5,8 +5,11 @@
 **Titles through Accessibility, not Screen Recording.** On a Mac both can give window titles. Screen Recording would let
 the app take pictures, which it promises never to do. So a small Objective-C helper reads the title through Accessibility.
 
-**Pages through the browser itself.** Chrome, Edge, Brave, Vivaldi, Comet, Arc and Opera tell the title, address and mode of
-their front window by AppleScript. macOS asks once for each browser.
+**Pages in two ways.** With Accessibility alone, the front window of Chrome, Brave and Comet tells its title and address
+(`AXTitle`, `AXDocument`). In all languages a private window has a title that ends with a bracket, checked in the language
+files of these browsers, and only a title that clearly looks normal counts. Chrome, Edge, Brave, Vivaldi, Comet, Arc and Opera
+also tell title, address and mode by AppleScript, after a question of macOS for each browser. If that is allowed it goes first,
+because it names the mode. Today shows every missing permission at once, each with its button.
 
 **If unsure, record less.** A browser that cannot say whether a window is private counts as an app only: no title, no address.
 That covers Safari, Firefox, unknown browsers, and all browsers on Windows and Linux.
@@ -31,4 +34,5 @@ and a written name always stands next to them.
 
 - Work inside one app without a changing title looks like one task.
 - The SOP draft knows apps and pages, not clicks.
-- The Mac app is signed for the computer it was built on only. macOS can forget permissions after a new build.
+- The Mac app is signed for the computer it was built on only. After a new build macOS
+  refuses the old permission entry: remove it with the minus button and add the app again.

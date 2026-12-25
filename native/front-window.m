@@ -1,5 +1,6 @@
 // Says which window is in front. Reads one command per line, answers with one line of JSON.
-//   read                the app in front, its window title, and for some browsers the address
+//   read                the app in front, its window title, and for some browsers the address.
+//                       "seen" is a browser window as Accessibility shows it. It may be private: src/core/browser.ts decides
 //   check BUNDLE_ID     may we ask this browser for its address? Never shows a question
 //   ask BUNDLE_ID       the same, and macOS asks the person if that is still open
 //   icon PATH           the icon of an app, as PNG in base64
@@ -48,20 +49,48 @@ static NSString *automationWord(OSStatus status) {
   return @"open";
 }
 
-static NSString *windowTitle(pid_t pid) {
-  AXUIElementRef app = AXUIElementCreateApplication(pid);
-  AXUIElementSetMessagingTimeout(app, 0.5);
-  CFTypeRef window = NULL, title = NULL;
-  if (AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute, &window) != kAXErrorSuccess || !window)
-    AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute, &window);
-  if (window) {
-    AXUIElementSetMessagingTimeout(window, 0.5);
-    AXUIElementCopyAttributeValue(window, kAXTitleAttribute, &title);
-    CFRelease(window);
+static id valueOf(id element, CFStringRef name) {
+  CFTypeRef value = NULL;
+  if (!element || AXUIElementCopyAttributeValue((__bridge AXUIElementRef)element, name, &value) != kAXErrorSuccess) return nil;
+  return CFBridgingRelease(value);
+}
+
+static NSString *textOf(id element, CFStringRef name) {
+  id value = valueOf(element, name);
+  if ([value isKindOfClass:NSURL.class]) return [value absoluteString];
+  return [value isKindOfClass:NSString.class] ? value : nil;
+}
+
+static id frontWindow(pid_t pid) {
+  id app = CFBridgingRelease(AXUIElementCreateApplication(pid));
+  AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app, 0.5);
+  id window = valueOf(app, kAXFocusedWindowAttribute) ?: valueOf(app, kAXMainWindowAttribute);
+  if (window) AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)window, 0.5);
+  return window;
+}
+
+/// The address of the first web page below an element. Looks at a limited number of elements.
+static NSString *pageAddress(id element, int depth, int *left) {
+  if (!element || depth == 0 || --*left < 0) return nil;
+  if ([textOf(element, kAXRoleAttribute) isEqualToString:@"AXWebArea"]) return textOf(element, kAXURLAttribute);
+  id children = valueOf(element, kAXChildrenAttribute);
+  if (![children isKindOfClass:NSArray.class]) return nil;
+  for (id child in children) {
+    NSString *found = pageAddress(child, depth - 1, left);
+    if (found.length) return found;
   }
-  CFRelease(app);
-  id text = CFBridgingRelease(title);
-  return [text isKindOfClass:NSString.class] ? text : nil;
+  return nil;
+}
+
+/// Title and address of a browser window, without a question to the browser itself.
+static NSDictionary *seenPage(pid_t pid) {
+  id window = frontWindow(pid);
+  NSString *title = textOf(window, kAXTitleAttribute);
+  if (!title) return nil;
+  NSString *address = textOf(window, kAXDocumentAttribute);
+  int left = 150;
+  if (!address.length) address = pageAddress(window, 14, &left);
+  return @{@"title": title, @"url": address ?: @""};
 }
 
 // {mode, address, title} of the front window, or nil.
@@ -99,9 +128,11 @@ static NSDictionary *readFront(void) {
     if (page) {
       private = @(![page[0] isEqualToString:@"normal"]);
       if (![private boolValue]) { url = page[1]; title = page[2]; }
+    } else if (trusted) {
+      result[@"seen"] = seenPage(front.processIdentifier) ?: (id)NSNull.null;
     }
   } else if (!browser && trusted) {
-    title = windowTitle(front.processIdentifier) ?: (id)NSNull.null;
+    title = textOf(frontWindow(front.processIdentifier), kAXTitleAttribute) ?: (id)NSNull.null;
   }
   result[@"window"] = @{
     @"app": front.localizedName ?: @"Unknown", @"appId": bundleId,

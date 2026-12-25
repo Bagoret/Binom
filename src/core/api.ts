@@ -4,6 +4,15 @@ import type { Category, NameSource, Place, Session, TaskBlock } from './types'
 
 export type Permission = 'granted' | 'missing' | 'not needed'
 
+export interface BrowserState {
+  appId: string
+  name: string
+  /** may Worktrace ask the browser itself for its page? */
+  access: 'granted' | 'denied' | 'open' | 'not running' | 'unsupported'
+  /** did a page of it arrive, by whatever way? null: not tried yet */
+  visible: boolean | null
+}
+
 export interface Settings {
   excludedApps: string[]
   excludedSites: string[]
@@ -27,7 +36,7 @@ export interface AppState {
   current: { app: string; appId: string; title: string | null; site: string | null; hidden: boolean } | null
   currentTask: { id: number; name: string; category: Category } | null
   titles: Permission
-  browser: { appId: string; name: string; access: 'granted' | 'denied' | 'open' | 'not running' | 'unsupported' } | null
+  browsers: BrowserState[]
   welcomed: boolean
   settings: Settings
 }
@@ -69,7 +78,7 @@ export interface Api {
   saveSettings(settings: Settings): Promise<Settings>
   welcomeDone(): Promise<void>
   openPermission(which: 'titles' | 'browser'): Promise<void>
-  askBrowser(): Promise<void>
+  askBrowser(appId: string): Promise<void>
   aiStatus(): Promise<AiStatus>
   deleteLastHour(): Promise<void>
   deleteEverything(): Promise<boolean>

@@ -15,7 +15,7 @@ export const CHECKS: Record<Method, Check[]> = {
   record: [oneOf('start', 'stop', 'hour')], rename: [id, isDay, text(120)],
   recategorize: [id, isDay, isCategory], mergeUp: [id, isDay], split: [id],
   saveSettings: [(value) => typeof value === 'object' && value !== null], welcomeDone: [],
-  openPermission: [oneOf('titles', 'browser')], askBrowser: [], aiStatus: [], deleteLastHour: [],
+  openPermission: [oneOf('titles', 'browser')], askBrowser: [text(200)], aiStatus: [], deleteLastHour: [],
   deleteEverything: [], exportSop: [text(1000)],
 }
 

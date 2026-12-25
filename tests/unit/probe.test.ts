@@ -32,6 +32,19 @@ describe.skipIf(process.platform === 'win32')('MacProbe', () => {
     await probe.read()
     expect(await probe.checkBrowser('b')).toBe('b 3')
   })
+  it('takes a page from the window only if the window is surely not private', async () => {
+    const helper = join(folder, 'pages')
+    const answer = (title: string): string => JSON.stringify({ titles: true, automation: 'open', seen: { title, url: 'https://shop.example/orders' },
+      window: { app: 'Chrome', appId: 'com.google.Chrome', path: '/c', title: null, url: null, browser: true, privateWindow: null } })
+    writeFileSync(helper, `#!/bin/sh\nread -r a; echo '${answer('Orders - Google Chrome')}'; read -r a; echo '${answer('Secret - Google Chrome (Incognito)')}'\n`)
+    chmodSync(helper, 0o755)
+    probe.close()
+    probe = new MacProbe(helper)
+    expect((await probe.read()).window).toMatchObject({ title: 'Orders', url: 'https://shop.example/orders', privateWindow: false })
+    const second = await probe.read()
+    expect(second.window).toMatchObject({ title: null, url: null, privateWindow: null })
+    expect(JSON.stringify(second)).not.toContain('Secret')
+  })
   it('sends no second command through a path', async () => {
     expect(await probe.icon('/x\nask com.google.Chrome')).toBeNull()
     expect(await probe.checkBrowser('a')).toBe('a 1')

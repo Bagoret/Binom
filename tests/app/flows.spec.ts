@@ -37,6 +37,24 @@ test('first start goes through without any permission', async () => {
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 })
 
+test('Today names each missing permission and its button works', async () => {
+  await open({ WORKTRACE_EXAMPLE: '1', WORKTRACE_FIRST_START: '1' })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Go on without it' }).click()
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  const hints = page.getByRole('list', { name: 'Not visible yet' })
+  // The missing titles must not hide the browser: that was the fault of 25 December.
+  await expect(hints.getByText('Window titles and websites: not visible yet')).toBeVisible()
+  await expect(hints.getByText('Google Chrome: website not visible yet')).toBeVisible()
+  await page.screenshot({ path: 'test-results/hints.png' })
+  await hints.getByRole('button', { name: 'Allow Google Chrome' }).click()
+  await expect(hints.getByText('Google Chrome: website not visible yet')).toHaveCount(0)
+  await expect(page.getByText('Google Chrome, docs.google.com')).toBeVisible({ timeout: 10_000 })
+  await hints.getByRole('button', { name: 'Open the setting' }).click()
+  await expect(hints.getByText('Already on, but this line stays?')).toBeVisible()
+  await page.screenshot({ path: 'test-results/hints-open.png' })
+})
+
 test('the menu bar icon starts, pauses and says so', async () => {
   await open({ WORKTRACE_EXAMPLE: '1' })
   await watchMenu()

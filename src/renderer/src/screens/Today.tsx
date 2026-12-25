@@ -5,6 +5,7 @@ import { addDays, clock, duration, HOUR, midnightBefore } from '../../../core/ti
 import { api, useQuery, useShared } from '../api'
 import { Detail } from '../Detail'
 import { colour, dayName, longDate, plainDate } from '../format'
+import { Missing } from '../Missing'
 import { AppIcon, CategoryBar, CategoryTag, DateNav, Empty } from '../parts'
 
 function Recorder() {
@@ -43,36 +44,6 @@ function Recorder() {
       </button>
     </section>
   )
-}
-
-function Missing() {
-  const { state } = useShared()
-  if (state.titles === 'missing') {
-    return (
-      <p className="hint">
-        <span>Window titles are missing, so tasks only get the name of the app. Turn on Worktrace under Accessibility.</span>
-        <button className="quiet-button" onClick={() => void api.openPermission('titles')}>Open the setting</button>
-      </p>
-    )
-  }
-  const browser = state.browser
-  if (browser?.access === 'open') {
-    return (
-      <p className="hint">
-        <span>Pages in {browser.name} are not recorded yet. macOS asks once whether Worktrace may read their title and address.</span>
-        <button className="quiet-button" onClick={() => void api.askBrowser()}>Allow {browser.name}</button>
-      </p>
-    )
-  }
-  if (browser?.access === 'denied') {
-    return (
-      <p className="hint">
-        <span>Pages in {browser.name} are not recorded. Turn on {browser.name} for Worktrace under Automation.</span>
-        <button className="quiet-button" onClick={() => void api.openPermission('browser')}>Open the setting</button>
-      </p>
-    )
-  }
-  return null
 }
 
 function Timeline({ blocks, selected, onSelect }: { blocks: BlockView[]; selected: number | null; onSelect(id: number): void }) {

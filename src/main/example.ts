@@ -98,14 +98,20 @@ export function fillExample(store: Store): void {
 }
 
 export class ExampleProbe implements Probe {
-  read = (): Promise<Reading> => Promise.resolve({
-    titles: true, automation: 'granted',
-    window: {
-      app: 'Google Chrome', appId: 'com.google.Chrome', path: APPS['Google Chrome']![1], browser: true,
-      privateWindow: false, title: 'Spring offer landing page - Google Docs', url: OFFER,
-    },
-  })
-  askBrowser = (): Promise<Automation> => Promise.resolve('granted')
-  checkBrowser = this.askBrowser
+  /** `automation` "open" is a Mac on which nothing was allowed yet. */
+  constructor(private automation: Automation) {}
+
+  read = (): Promise<Reading> => {
+    const open = this.automation === 'granted'
+    return Promise.resolve({
+      titles: open, automation: this.automation,
+      window: {
+        app: 'Google Chrome', appId: 'com.google.Chrome', path: APPS['Google Chrome']![1], browser: true,
+        privateWindow: open ? false : null, title: open ? 'Spring offer landing page - Google Docs' : null, url: open ? OFFER : null,
+      },
+    })
+  }
+  askBrowser = (): Promise<Automation> => { this.automation = 'granted'; return this.checkBrowser() }
+  checkBrowser = (): Promise<Automation> => Promise.resolve(this.automation)
   close = (): void => undefined
 }

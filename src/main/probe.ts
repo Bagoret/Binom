@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { readPage } from '../core/browser'
 import type { RawWindow } from '../core/types'
 
 export type Automation = 'granted' | 'denied' | 'open' | 'not running' | 'unsupported'
@@ -34,7 +35,8 @@ export class MacProbe implements Probe {
   constructor(private readonly program: string, private readonly mayReadTitles: () => boolean = () => false) {}
 
   async read(): Promise<Reading> {
-    const reading = (await this.send('read', READ_LIMIT)) as Reading
+    const { seen, ...reading } = (await this.send('read', READ_LIMIT)) as Reading & { seen?: { title: string; url: string } | null }
+    if (seen && reading.window) reading.window = { ...reading.window, ...readPage(reading.window.appId, seen.title, seen.url) }
     // A program can miss that it was allowed something while it ran. A new one knows.
     if (!reading.titles && this.mayReadTitles() && Date.now() - this.restarted > 60_000) {
       this.restarted = Date.now()

@@ -102,6 +102,37 @@ describe('Recorder', () => {
     expect(store.sessions('2026-03-02')[0]).toMatchObject({ app: 'Hidden', title: null })
     expect(store.apps()).toEqual([])
   })
+  it('keeps each used browser with what can be seen of it', async () => {
+    recorder.start()
+    const chrome = { app: 'Chrome', appId: 'c', path: '/c', title: null, url: null, browser: true, privateWindow: null }
+    front = () => Promise.resolve({ titles: false, automation: 'open', window: chrome })
+    await ticks(2)
+    front = () => Promise.resolve({ titles: false, automation: 'denied', window: { ...chrome, app: 'Brave', appId: 'b' } })
+    await ticks(2)
+    expect(recorder.browsers).toEqual([
+      { appId: 'c', name: 'Chrome', access: 'open', visible: null }, { appId: 'b', name: 'Brave', access: 'denied', visible: null },
+    ])
+    // Accessibility is on now, but shows no page of this browser.
+    front = () => Promise.resolve({ titles: true, automation: 'open', window: chrome })
+    await ticks(3)
+    expect(recorder.browsers[0]!.visible).toBe(false)
+    front = () => Promise.resolve({ titles: true, automation: 'open', window: { ...chrome, title: 'Orders', url: 'https://shop.example/orders', privateWindow: false } })
+    await ticks(1)
+    expect(recorder.browsers[0]!.visible).toBe(true)
+    // One odd window does not take it back.
+    front = () => Promise.resolve({ titles: true, automation: 'open', window: chrome })
+    await ticks(5)
+    expect(recorder.browsers[0]!.visible).toBe(true)
+  })
+  it('asks for one named browser', async () => {
+    recorder.start()
+    front = () => Promise.resolve({ titles: false, automation: 'open', window: { app: 'Chrome', appId: 'c', path: '/c', title: null, url: null, browser: true, privateWindow: null } })
+    await ticks(1)
+    await recorder.askBrowser('unknown')
+    expect(recorder.browsers[0]!.access).toBe('open')
+    await recorder.askBrowser('c')
+    expect(recorder.browsers[0]!.access).toBe('granted')
+  })
   it('ignores the login window', async () => {
     recorder.start()
     front = () => Promise.resolve({ titles: true, window: { ...word.window!, appId: 'login' } })

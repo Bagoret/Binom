@@ -1,11 +1,14 @@
 import { toSample, type Exclusions } from '../core/privacy'
+import type { BrowserState } from '../core/api'
 import { HOUR, MINUTE, SECOND } from '../core/time'
 import { TICK, Tracker } from '../core/tracker'
 import type { Sample } from '../core/types'
-import type { Automation, Probe } from './probe'
+import type { Probe, Reading } from './probe'
 import type { Store } from './store'
 
 export const IDLE_LIMIT = 3 * MINUTE
+/** Dialogs and web apps show no page. So a browser counts as not visible only after some readings. */
+const MISSES = 3
 
 export type Status = 'off' | 'on' | 'paused'
 export type Away = 'idle' | 'locked' | 'asleep' | null
@@ -29,12 +32,14 @@ export class Recorder {
   away: Away = null
   current: Sample | null = null
   titles: boolean | null = null
-  browser: { appId: string; name: string; automation: Automation } | null = null
+  /** those that were in front since the start */
+  browsers: BrowserState[] = []
   /** true if the last readings did not work */
   failing = false
 
   private readonly tracker: Tracker
   private readonly known = new Set<string>()
+  private readonly misses = new Map<string, number>()
   private failures = 0
   private timer: NodeJS.Timeout | null = null
   private round = 0
@@ -74,20 +79,31 @@ export class Recorder {
   }
 
   /** May show a question of macOS. */
-  async askBrowser(): Promise<void> {
-    const { browser } = this
-    if (!browser) return
-    const automation = await this.deps.probe.askBrowser(browser.appId)
-    if (this.browser?.appId === browser.appId) this.browser = { ...browser, automation }
+  async askBrowser(appId: string): Promise<void> {
+    if (!this.browsers.some((one) => one.appId === appId)) return
+    this.note(appId, { access: await this.deps.probe.askBrowser(appId) })
     this.deps.changed()
   }
 
-  /** While it records, each reading tells it. */
-  async recheckBrowser(): Promise<void> {
-    const { browser } = this
-    if (!browser || this.status === 'on' || browser.automation === 'unsupported') return
-    const automation = await this.deps.probe.checkBrowser(browser.appId)
-    if (this.browser?.appId === browser.appId) this.browser = { ...browser, automation }
+  /** A reading tells it only for the browser in front. */
+  async recheckBrowsers(): Promise<void> {
+    for (const { appId, access } of this.browsers) {
+      if (access !== 'unsupported') this.note(appId, { access: await this.deps.probe.checkBrowser(appId) })
+    }
+  }
+
+  private note(appId: string, news: Partial<BrowserState>): void {
+    this.browsers = this.browsers.map((one) => (one.appId === appId ? { ...one, ...news } : one))
+  }
+
+  private noteBrowser({ window, automation, titles }: Reading): void {
+    const { appId, app } = window!
+    const old = this.browsers.find((one) => one.appId === appId)
+    if (!old) this.browsers = [...this.browsers, { appId, name: app, access: 'open', visible: null }]
+    const misses = window!.privateWindow === null && titles ? (this.misses.get(appId) ?? 0) + 1 : 0
+    this.misses.set(appId, misses)
+    const visible = window!.privateWindow !== null || (misses >= MISSES && !old?.visible ? false : old?.visible ?? null)
+    this.note(appId, { access: automation ?? 'unsupported', visible })
   }
 
   setAway(away: Away): void {
@@ -122,15 +138,18 @@ export class Recorder {
     if (round !== this.round) return // stopped, locked or deleted in the meantime
     this.failures = 0
     this.failing = false
+    if (this.titles !== reading.titles) {
+      // Another permission, so what was seen before says nothing now.
+      this.browsers = this.browsers.map((one) => ({ ...one, visible: null }))
+      this.misses.clear()
+    }
     this.titles = reading.titles
     const { window } = reading
     if (!window || this.deps.ignored?.includes(window.appId)) {
       this.tracker.stop()
       this.current = null
     } else {
-      if (window.browser) {
-        this.browser = { appId: window.appId, name: window.app, automation: reading.automation ?? 'unsupported' }
-      }
+      if (window.browser) this.noteBrowser(reading)
       const sample = toSample(window, exclusions())
       if (!sample.hidden && sample.appId && !this.known.has(sample.appId)) {
         store.noteApp(sample.appId, sample.app, window.path)

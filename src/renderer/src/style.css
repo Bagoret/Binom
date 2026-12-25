@@ -86,6 +86,9 @@ header button, header label { -webkit-app-region: no-drag; }
 .recorder.on .recorder-text p, .now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .over { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--soft); }
 .now { font-size: 18px; line-height: 26px; font-weight: 600; }
+.hints { display: grid; gap: 14px; }
+.hint p { margin-top: 2px; }
+.hint button { flex: none; }
 .hint { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-left: 16px; border-left: 3px solid var(--cat-research); }
 
 .overview { display: grid; gap: 16px; }

@@ -55,7 +55,7 @@ function run(): void {
   const helper = isMac ? new MacProbe(app.isPackaged
     ? join(process.resourcesPath, 'front-window')
     : join(app.getAppPath(), 'native/bin/front-window'), mayReadTitles) : null
-  const probe: Probe = example ? new ExampleProbe() : helper ?? new OtherProbe()
+  const probe: Probe = example ? new ExampleProbe(process.env.WORKTRACE_FIRST_START === '1' ? 'open' : 'granted') : helper ?? new OtherProbe()
   const recorder = new Recorder({
     store, probe, now, offset, exclusions: () => settings,
     // The variable is for trials on a computer where nobody types.
@@ -81,9 +81,7 @@ function run(): void {
       current: current && { app: current.app, appId: current.appId, title: current.title, site: current.site, hidden: current.hidden },
       currentTask: last ? { id: last.id, name: last.name, category: last.category } : null,
       titles: permissionForTitles(),
-      browser: recorder.browser && {
-        appId: recorder.browser.appId, name: recorder.browser.name, access: recorder.browser.automation,
-      },
+      browsers: recorder.browsers,
       welcomed: store.setting('welcomed') === true, settings,
     }
   }
@@ -202,7 +200,7 @@ function run(): void {
       if (which === 'titles') systemPreferences.isTrustedAccessibilityClient(true)
       await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`)
     },
-    askBrowser: async () => { await recorder.askBrowser() },
+    askBrowser: (appId) => recorder.askBrowser(appId),
     aiStatus: () => (example ? Promise.resolve({ available: false, reason: 'The example does not use AI.' }) : ai.status()),
     deleteLastHour: async () => { recorder.restart(); store.deleteSince(now() - HOUR); changed() },
     deleteEverything: async () => {
@@ -257,8 +255,8 @@ function run(): void {
   let access = ''
   setInterval(() => {
     if (!window?.isVisible()) return
-    void recorder.recheckBrowser().catch(() => undefined).then(() => {
-      const next = `${permissionForTitles()} ${recorder.browser?.automation}`
+    void recorder.recheckBrowsers().catch(() => undefined).then(() => {
+      const next = `${permissionForTitles()} ${JSON.stringify(recorder.browsers)}`
       if (next !== access) changed()
       access = next
     })
