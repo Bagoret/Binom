@@ -16,6 +16,7 @@ const turnOn = async (): Promise<void> => {
   await expect(page.getByText('Off. Binom only notes which apps and pages you use.')).toBeVisible()
   await toggle.click()
   await expect(page.getByText('The pictures can show data of your clients.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/ask.png', scale: 'css' })
   await page.getByRole('button', { name: 'Turn on' }).click()
   await expect(toggle).toBeChecked()
 }
@@ -33,7 +34,10 @@ test('normal recording becomes tasks, and a task becomes an SOP that knows what 
   await expect(rows).toHaveCount(3)
   await expect(rows.first()).toContainText('done 2 times')
   if (!process.env.BINOM_MODEL) await expect(rows.nth(1)).toContainText('Worked in Mail')
-  await page.screenshot({ path: 'test-results/noticed.png' })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.screenshot({ path: `test-results/noticed-${colorScheme}.png`, scale: 'css' })
+  }
 
   await rows.last().click()
   await expect(page.getByText('You did this 2 times.')).toBeVisible()
@@ -65,6 +69,8 @@ test('the real local AI describes the tasks', async () => {
   })
   console.log(JSON.stringify(seen, null, 1))
   await page.screenshot({ path: 'test-results/described.png' })
+  await expect(page.getByText(/empty/)).toHaveCount(0)
   await rows.last().click()
-  await page.screenshot({ path: 'test-results/described-task.png' })
+  await expect(page.locator('.shot img').first()).toBeVisible()
+  await page.screenshot({ path: 'test-results/described-task.png', scale: 'css' })
 })

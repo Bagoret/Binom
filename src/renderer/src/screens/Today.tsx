@@ -14,7 +14,7 @@ function Recorder() {
   const { status, current, currentTask, away } = state
   const isOn = status === 'on'
   let title = 'Not recording'
-  let text = 'Start it, and Binom notes which app and page you use.'
+  let text = state.settings.understand ? 'Start it and work as usual. Binom follows what you do.' : 'Start it, and Binom notes which app and page you use.'
   if (status === 'paused' && state.pausedUntil) {
     title = `Paused until ${clock(state.pausedUntil, state.offset)}`
     text = 'It starts again by itself.'

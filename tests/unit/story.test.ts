@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { applyRuns, buildSop, type Recording } from '../../src/core/sop-doc'
 import type { Picture, Step } from '../../src/core/steps'
-import { factsOnly, keySteps, readNote, readStory, storyQuestion } from '../../src/core/story'
+import { factsOnly, keySteps, languageOf, readNote, readStory, storyQuestion } from '../../src/core/story'
 
 const picture: Picture = { file: 'x.jpg', width: 1, height: 1, mark: null, version: 0 }
 const step = (id: number, name: string | null, more: Partial<Step> = {}): Step => ({
@@ -33,6 +33,11 @@ it('tells the story only with what was recorded', () => {
 it('hands the model the steps and what the pictures showed', () => {
   const one = recording([step(1, 'New order'), step(2, null)])
   expect(JSON.parse(storyQuestion(one, { 2: { name: 'Print', shows: 'A saved order' } }))).toMatchObject({ steps: [{ id: 1, element: 'New order' }, { id: 2, element: null, looksLike: 'Print', pictureShows: 'A saved order' }] })
+})
+it('tells the model the language of the work', () => {
+  expect(languageOf([step(1, 'Neue Rechnung', { title: 'Rechnungen' }), step(2, 'Speichern', { title: 'Rechnungen' })])).toBe('German')
+  expect(languageOf([step(1, 'Nouvelle facture'), step(2, 'Envoyer')])).toBe('French')
+  expect(languageOf([step(1, 'New order'), step(2, 'Save'), step(3, 'Müller')])).toBe('English')
 })
 it('has a plain sentence without a model', () => {
   expect(factsOnly([step(1, 'A'), step(2, 'B', { site: null, app: 'Numbers', appId: 'n' })])).toBe('Worked in shop.example and Numbers')

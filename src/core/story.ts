@@ -49,15 +49,28 @@ Answer only with JSON: {"did": string, "goal": string, "result": string, "unsure
 "goal": one short sentence, what this was probably for. Empty if you cannot tell.
 "result": one short sentence, what was there at the end. Empty if no step or picture shows it.
 "unsure": one question to the person if something important is unclear, else null.
+Write all texts in the language that "answerIn" names.
 Say only what the steps show. The action "type" means that the person did enter text there. It is not recorded which text, so never call a field or message empty.
-Only a click on a button such as Save or Send means that something was saved or sent. If the last steps are Cancel, Close or Delete, say that. No names of people, no numbers.
-Write in the language of the recorded names.`
+Only a click on a button such as Save or Send means that something was saved or sent. If the last steps are Cancel, Close or Delete, say that. No names of people, no numbers.`
 export const STORY_SCHEMA = {
   type: 'object', properties: { did: { type: 'string' }, goal: { type: 'string' }, result: { type: 'string' }, unsure: { type: ['string', 'null'] } },
   required: ['did', 'goal', 'result', 'unsure'], additionalProperties: false,
 }
 
+const HINTS: Record<string, RegExp> = {
+  German: /[äöüß]|\b(neue?[rsn]?|und|der|die|das|für|speichern|senden|abbrechen|suchen?|kunden?|rechnung(en)?|einstellungen|weiter|bearbeiten|anzeigen|betrag|nachricht|antworten|datei|auftrag|bestellung(en)?)\b/i,
+  French: /[éèêçàœ]|\b(nouve(au|lle)|et|les?|des?|pour|envoyer|annuler|recherche|client|facture|suivant|modifier|fichier|commande)\b/i,
+}
+/** Small models answer in English if nobody tells them the language. */
+export function languageOf(steps: Step[]): string {
+  const names = [...new Set(steps.flatMap(({ title, element }) => [title, element?.name]).filter((one): one is string => !!one))]
+  const count = (hint: RegExp): number => names.filter((one) => hint.test(one)).length
+  const [language, hits] = Object.entries(HINTS).map(([name, hint]) => [name, count(hint)] as const).sort((a, b) => b[1] - a[1])[0]!
+  return hits >= 2 && hits * 3 >= names.length ? language : 'English'
+}
+
 export const storyQuestion = ({ steps, end }: Recording, notes: Notes): string => JSON.stringify({
+  answerIn: languageOf(steps),
   steps: steps.map((step) => ({ ...stepFacts(step), ...(notes[step.id]?.shows ? { pictureShows: notes[step.id]!.shows } : {}), ...(!step.element?.name && notes[step.id]?.name ? { looksLike: notes[step.id]!.name } : {}) })),
   end: end?.title ?? null,
 })

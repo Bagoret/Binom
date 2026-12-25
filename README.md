@@ -10,7 +10,8 @@ The pictures show made-up data.
 
 ## What it does
 
-- **Today**: your day as a timeline and a list of tasks. Rename, merge or split them, and it remembers.
+- **Today**: your day as a timeline and a list of apps and pages. Rename, merge or split the blocks, and it remembers.
+- **Understand my tasks** (a switch on Today, off at first, macOS only): Binom follows your clicks while it records, cuts them into tasks, and the local AI describes each one in a sentence. Open a task to see its steps and pictures, or press **Make an SOP**. If you did a task more than once, the SOP marks what is not always done.
 - **Tasks** and **Apps**: time for a day or a week.
 - **Repeated work**: what came back at least 3 times, with the usual steps. Saves a draft of an SOP (a written work instruction) as Markdown.
 - **SOPs**: press **Record a task**, do it once, press Stop. You check the steps and pictures, then get a written SOP that you can edit, approve and save as Markdown with pictures, PDF, and JSON for a later agent. macOS only for now.
@@ -19,9 +20,11 @@ The pictures show made-up data.
 ## Privacy
 
 - Recorded: app, window title, page address without user info, query and fragment, start and end.
-- Never recorded: what you type or copy, and page content.
-- Only while you record a task: the name of each button or field you click, that a field got text (never the text), and one picture of the window you click in. No picture of private windows, password managers, password fields or what you exclude.
-- You see all pictures before the SOP is written, and can delete them or cover parts for good. They stay on your computer until you delete them.
+- Never recorded: what you type or copy.
+- Only while you record a task, or while **Understand my tasks** is on: the name of each button or field you click, that a field got text (never the text), and one picture of the window you click in. No picture of private windows, password managers, password fields or what you exclude.
+- The pictures show whatever the window shows, so they can hold data of your clients. They stay on your computer.
+- Pictures of tasks that Binom noticed go after 7 days (or 1, or 30) and take at most 2 GB. Pictures of an SOP or a task you recorded yourself stay until you delete them.
+- You see all pictures before the SOP is written, and can delete them or cover parts for good.
 - Private windows, password managers and what you exclude count as hidden time only.
 - Pauses after 3 minutes without input, and when the computer is locked or sleeps.
 - Stored in one file that only you can read. Kept for 90 days, or 30, or forever. You can delete the last hour or everything.
@@ -30,11 +33,12 @@ The pictures show made-up data.
 
 ### Local AI
 
-Optional, for Macs with Apple silicon. It adds a purpose and reasons to an SOP and guesses the names of buttons that have none, always marked "please check". It cannot
+Optional, for Macs with Apple silicon. It describes your tasks, adds a purpose and reasons to an SOP and guesses the names of buttons that have none, always marked "please check". It cannot
 add, drop or reorder a step. Without it the SOP still has every step. It can also suggest task names while the Mac is plugged in and not in use (off by default).
+It looks at noticed tasks when you have not touched the Mac for 30 seconds and the battery is not below 30 %, or when you press **Look at them now**.
 
 Model: Qwen3.5 4B (Apache 2.0, 3.4 GB). Runner: llama.cpp (MIT), inside the app, only on 127.0.0.1, only while needed. An SOP with 6 steps took about 33 seconds on an
-M1 with 16 GB. `node scripts/models/compare.mjs` repeats the comparison that chose it.
+M1 with 16 GB. `node scripts/models/compare.mjs` repeats the comparison that chose it, and `scripts/models/stories.mjs` tests its descriptions.
 
 ## Run it
 
@@ -61,7 +65,7 @@ Needs Node 22.12 or newer, and on a Mac Apple's Command Line Tools.
 **Only macOS has been tried so far.** The code for Windows and Linux is there and still needs a first real test. Linux with Wayland is not supported.
 
 On a Mac, turn on Binom under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded, and tasks cannot be recorded.
-Pictures in SOPs also need Screen Recording. Without it you get the steps as text.
+Pictures also need Screen Recording. Without it you get the steps as text.
 
 ### Signing
 

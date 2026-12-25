@@ -3,7 +3,7 @@
 **Goal.** Show a person which work comes back again and again, with evidence, so that they can write it down or automate it.
 
 **Titles through Accessibility, not Screen Recording.** On a Mac both can give window titles. Screen Recording would let
-the app take pictures, which the daily log promises never to do. It is asked for only when the user records a task and wants pictures. So a small Objective-C helper reads the title through Accessibility.
+the app take pictures, which the plain log never does. It is asked for only when the user wants pictures of recorded or noticed tasks. So a small Objective-C helper reads the title through Accessibility.
 
 **Pages in two ways.** With Accessibility alone, the front window of Chrome, Brave and Comet tells its title and address
 (`AXTitle`, `AXDocument`). In all languages a private window has a title that ends with a bracket, checked in the language
@@ -46,3 +46,12 @@ and a written name always stands next to them.
 - Recorded pictures show whatever the window shows. The review is the safeguard, not a filter.
 - The Mac app is signed for the computer it was built on only. After a new build macOS
   refuses the old permission entry: remove it with the minus button and add the app again.
+
+## Understanding normal work
+
+`Follower` uses the same helper, steps and privacy rules as a recorded task. `pieces.ts` cuts the stream: after 5 minutes without a step, after a final action such as
+Save or Send, or when site and goal change. `Looker` asks the local AI one question at a time and stores each answer, so it can stop at any moment and go on later.
+
+- The cuts are rules, not understanding. Work that jumps between two apps can become two tasks, or two tasks can become one.
+- The AI sees at most 5 pictures of a task. Its goal is a guess from names and pictures, and is shown as "Probably for".
+- `alike.ts` finds the same task again by its steps and element names, so a page that renames its buttons counts as a new task.
