@@ -26,7 +26,15 @@ The pictures show made-up data.
 - Pauses after 3 minutes without input, and when the computer is locked or sleeps.
 - Stored in one file that only you can read. Kept for 90 days, or 30, or forever. You can delete the last hour or everything.
 - When a new version changes the data file, it keeps a copy of the old one for 14 days. "Delete" removes that too.
-- No account, no telemetry, no requests to the internet. Names from a local AI (Ollama) are optional and off by default.
+- No account, no telemetry. The internet is used for one thing only: loading the local AI from huggingface.co, once, after you click its button.
+
+### Local AI
+
+Optional, for Macs with Apple silicon. It adds a purpose and reasons to an SOP and guesses the names of buttons that have none, always marked "please check". It cannot
+add, drop or reorder a step. Without it the SOP still has every step. It can also suggest task names while the Mac is plugged in and not in use (off by default).
+
+Model: Qwen3.5 4B (Apache 2.0, 3.4 GB). Runner: llama.cpp (MIT), inside the app, only on 127.0.0.1, only while needed. An SOP with 6 steps took about 33 seconds on an
+M1 with 16 GB. `node scripts/models/compare.mjs` repeats the comparison that chose it.
 
 ## Run it
 

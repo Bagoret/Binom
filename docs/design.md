@@ -15,7 +15,7 @@ because it names the mode. Today shows every missing permission at once, each wi
 That covers Safari, Firefox, unknown browsers, and all browsers on Windows and Linux.
 
 **Rules first, AI as an option.** Tasks come from tested rules in `src/core`: same document, site or project words, with short
-visits kept inside. A local model through Ollama can suggest better names. It is off by default, its answer is checked,
+visits kept inside. The local AI can suggest better names while the Mac is plugged in and idle. It is off by default, its answer is checked,
 and any failure keeps the name of the rule. Titles go to it as data, never as instructions.
 
 **The user is right.** Order of names: the user, an earlier correction, AI, rule. Corrections stay on their sessions, so a new
@@ -29,7 +29,11 @@ field got text, never which text. `core/steps.ts` turns that into steps, `core/s
 Covering a part of a picture paints it over in the file; a blur could be worked back.
 
 **No network.** The window may load only its own files: a strict content policy, and every other request is cancelled. The
-main process talks to nobody except Ollama on `127.0.0.1`, if turned on.
+main process talks to its own llama.cpp server on `127.0.0.1` (new port and key each time), and to huggingface.co when the user loads
+the model. A test checks that no other address is in the code. The server ends with Binom, also after a crash.
+
+**Small model, small job.** On ten made-up windows Qwen3.5 4B never named a wrong element, but in the app it once called a print button
+"save button". So names from pictures are always a guess to check, and unnamed elements get no reason at all.
 
 **Look.** System font, one accent colour, no decoration. Category colours are checked for colour blindness in light and dark,
 and a written name always stands next to them.

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { _electron, expect, test } from '@playwright/test'
 import { addEvent, type Step } from '../../src/core/steps'
 import { buildSop, sopMarkdown } from '../../src/core/sop-doc'
@@ -6,7 +7,11 @@ interface Seen { element: { role: string; name: string | null; secure: boolean }
 
 test.skip(process.platform !== 'darwin', 'The helper is for macOS')
 
+/** Then no window can be read, not even one's own. */
+const isLocked = (): boolean => /"CGSSessionScreenIsLocked" ?= ?Yes/.test(execFileSync('ioreg', ['-n', 'Root', '-d1'], { encoding: 'utf8' }))
+
 test('the helper names each element of a page exactly, up to the SOP, and never reads what stands in a field', async () => {
+  test.skip(isLocked(), 'The screen is locked. Unlock it and run this again')
   const app = await _electron.launch({ args: ['tests/app/page/app.cjs'] })
   const page = await app.firstWindow()
   await page.waitForLoadState()

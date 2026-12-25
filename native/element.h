@@ -65,11 +65,13 @@ static id controlOf(id element) {
   return element;
 }
 
+/// CGRectNull if there is none, as with a locked screen. Its numbers are infinite, so never put them into JSON.
 static CGRect frameOf(id element) {
   id value = valueOf(element, CFSTR("AXFrame"));
   CGRect frame = CGRectNull;
   if (value && CFGetTypeID((__bridge CFTypeRef)value) == AXValueGetTypeID()) AXValueGetValue((__bridge AXValueRef)value, kAXValueCGRectType, &frame);
-  return frame;
+  BOOL isReal = isfinite(frame.origin.x) && isfinite(frame.origin.y) && isfinite(frame.size.width) && isfinite(frame.size.height);
+  return isReal ? frame : CGRectNull;
 }
 
 static id describe(id element) {

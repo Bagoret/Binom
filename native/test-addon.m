@@ -22,7 +22,7 @@ static napi_value look(napi_env env, napi_callback_info info) {
       id element = elementAt(app, CGPointMake(x, y));
       CGRect frame = frameOf(element);
       NSDictionary *found = @{@"element": describe(element), @"url": addressAround(element) ?: @"",
-        @"frame": @[@(frame.origin.x), @(frame.origin.y), @(frame.size.width), @(frame.size.height)]};
+        @"frame": CGRectIsNull(frame) ? (id)NSNull.null : @[@(frame.origin.x), @(frame.origin.y), @(frame.size.width), @(frame.size.height)]};
       text = [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:found options:0 error:nil] encoding:NSUTF8StringEncoding];
     }
     napi_create_string_utf8(env, text.UTF8String, strlen(text.UTF8String), &answer);
