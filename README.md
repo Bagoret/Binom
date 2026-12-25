@@ -1,7 +1,7 @@
 # Binom
 
 A desktop app that notes which apps and pages you use, works out your tasks, and shows the work that
-comes back again and again. Everything stays on your computer.
+comes back again and again. Everything stays on your computer. (It was called Worktrace before.)
 
 ![Today, with example data](docs/pictures/today.png)
 ![Repeated work, with example data](docs/pictures/repeats.png)
@@ -54,6 +54,15 @@ Needs Node 22.12 or newer, and on a Mac Apple's Command Line Tools.
 
 On a Mac, turn on Binom under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded, and tasks cannot be recorded.
 Pictures in SOPs also need Screen Recording. Without it you get the steps as text.
-After a new build macOS can forget this. Then remove Binom from that list and add it again.
+
+### Signing
+
+macOS ties permissions to the signature of an app. `npm run package` therefore signs with a self-made certificate named
+**Binom Local Signing** from your login keychain, so that macOS sees each build as the same app. Without it the build stops.
+
+- To make one: Keychain Access, Certificate Assistant, Create a Certificate, with that name, type **Self Signed Root**, purpose **Code Signing**.
+- Or build without one: `BINOM_SIGN=adhoc npm run package`. Then macOS forgets the permissions with each new build: remove Binom from the list and add it again.
+
+The certificate is good for your own Mac only. Never put its key into the repository.
 
 More in [docs/design.md](docs/design.md). No licence has been chosen yet.

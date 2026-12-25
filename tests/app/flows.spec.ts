@@ -123,7 +123,7 @@ test('corrections and deletion work from the window', async () => {
   await page.getByRole('button', { name: /^Start a new task at/ }).nth(1).click()
   await expect(page.locator('.row')).toHaveCount(before + 1)
   await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click()
-  await page.getByLabel('Sites').fill('https://docs.google.com/x')
+  await page.getByLabel('Sites', { exact: true }).fill('https://docs.google.com/x')
   await page.getByRole('button', { name: 'Add' }).last().click()
   await expect(page.getByText('docs.google.com')).toBeVisible()
   await page.getByRole('navigation').getByRole('button', { name: 'Today' }).click()
