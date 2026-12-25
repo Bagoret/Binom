@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><title>Neue Bestellung</title>
+<body style="font: 16px sans-serif; margin: 24px">
+<div id="moved"><button id="next">Weiter zur Adresse</button></div>
+<p><button class="twin">Bearbeiten</button> <button class="twin">Bearbeiten</button> <button disabled>Gesperrt</button> <button hidden>Versteckt</button></p>
+<p><label>Kundenname <input id="name"></label> <label>Notiz <textarea id="note"></textarea></label></p>
+<p><label>Passwort <input id="secret" type="password"></label></p>
+<p><label><input id="gift" type="checkbox"> Geschenk</label></p>
+<div id="popup" hidden style="position:fixed;inset:0;background:#fff"><button id="popup-button">Hinweis lesen</button></div>
+<script>
+  window.did = []
+  document.addEventListener('click', (event) => did.push(event.target.id || event.target.textContent))
+  document.addEventListener('input', (event) => did.push(`input ${event.target.id}`))
+</script>
+</body></html>
