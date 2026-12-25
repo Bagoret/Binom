@@ -1,11 +1,9 @@
-import type { AiStatus } from '../core/api'
 import { MINUTE } from '../core/time'
 import { CATEGORIES, isCategory, type Category, type TaskBlock } from '../core/types'
 import type { Journal } from './journal'
+import type { LocalAi } from './local-ai'
 import type { Store } from './store'
 
-/** The only address that Binom ever talks to, and only if the user turned it on. */
-const OLLAMA = 'http://127.0.0.1:11434'
 /** Before that a block can still grow. */
 const SETTLED = 15 * MINUTE
 
@@ -41,33 +39,20 @@ export class AiNames {
   private busy = false
   private readonly tried = new Set<number>()
 
-  constructor(private readonly store: Store, private readonly journal: Journal, private readonly address = OLLAMA) {}
-
-  async status(): Promise<AiStatus> {
-    try {
-      const answer = await fetch(`${this.address}/api/tags`, { signal: AbortSignal.timeout(1500) })
-      const { models } = (await answer.json()) as { models?: { name?: unknown }[] }
-      const model = models?.find(({ name }) => typeof name === 'string' && !/embed/i.test(name))?.name
-      if (typeof model === 'string') return { available: true, model }
-      return { available: false, reason: 'Ollama runs, but it has no model yet.' }
-    } catch {
-      return { available: false, reason: 'Ollama is not running on this computer.' }
-    }
-  }
+  constructor(private readonly store: Store, private readonly journal: Journal, private readonly ai: LocalAi, private readonly mayGoOn: () => boolean = () => true) {}
 
   /** Better names for the finished blocks of a day. Returns how many it found. */
   async improve(day: string, now: number): Promise<number> {
-    if (this.busy) return 0
+    if (this.busy || !this.ai.isReady) return 0
     this.busy = true
     try {
-      const status = await this.status()
-      if (!status.available) return 0
       let found = 0
       for (const block of this.journal.blocks(day)) {
+        if (!this.mayGoOn()) break
         if (block.nameFrom !== 'rule' || block.mixed || block.anchor === 'hidden' || now - block.end < SETTLED) continue
         if (this.tried.has(block.id)) continue
         this.tried.add(block.id)
-        const answer = await this.ask(status.model, questionFor(block))
+        const answer = await this.ask(questionFor(block))
         // The user can have deleted it in the meantime.
         if (!answer || !this.journal.blocks(day).some(({ id }) => id === block.id)) continue
         this.store.setAiName(block.id, answer.name, answer.category)
@@ -81,20 +66,8 @@ export class AiNames {
     }
   }
 
-  private async ask(model: string, question: string): Promise<ReturnType<typeof readAnswer>> {
+  private async ask(question: string): Promise<ReturnType<typeof readAnswer>> {
     if (question === '[]') return null
-    try {
-      const answer = await fetch(`${this.address}/api/chat`, {
-        method: 'POST', signal: AbortSignal.timeout(60_000), headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model, stream: false, format: 'json', options: { temperature: 0 },
-          messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: question }],
-        }),
-      })
-      const { message } = (await answer.json()) as { message?: { content?: unknown } }
-      return typeof message?.content === 'string' ? readAnswer(message.content) : null
-    } catch {
-      return null
-    }
+    return this.ai.ask({ system: PROMPT, user: question, limit: 80 }).then(readAnswer, () => null)
   }
 }

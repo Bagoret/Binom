@@ -57,6 +57,8 @@ export interface AppState {
   pictures: Permission
   /** null if this system cannot record tasks */
   tasks: { running: TaskState | null; problem: string | null; stopKeys: string } | null
+  /** null if this computer cannot run the local AI */
+  model: (ModelState & { working: number | null; failed: number | null }) | null
   welcomed: boolean
   settings: Settings
 }
@@ -80,7 +82,8 @@ export interface RangeView {
   apps: AppTotal[]
 }
 export interface RepeatsView { days: number; repeats: Repeat[] }
-export type AiStatus = { available: true; model: string } | { available: false; reason: string }
+/** the local AI. `done` and `size` in bytes */
+export interface ModelState { name: string; at: 'none' | 'loading' | 'checking' | 'ready'; done: number; size: number; error: string | null }
 
 /** All that the window can ask for. Each argument is checked in src/main/ipc.ts. */
 export interface Api {
@@ -99,7 +102,12 @@ export interface Api {
   welcomeDone(): Promise<void>
   openPermission(which: 'titles' | 'browser' | 'pictures'): Promise<void>
   askBrowser(appId: string): Promise<void>
-  aiStatus(): Promise<AiStatus>
+  /** loads the files of the local AI, or stops that */
+  modelLoad(): Promise<void>
+  modelCancel(): Promise<void>
+  modelRemove(): Promise<void>
+  /** lets the local AI word an SOP */
+  writeWords(id: number): Promise<void>
   deleteLastHour(): Promise<void>
   deleteEverything(): Promise<boolean>
   exportSop(id: string): Promise<string | null>
