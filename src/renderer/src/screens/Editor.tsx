@@ -5,6 +5,7 @@ import type { Sop, SopStep } from '../../../core/sop-doc'
 import { api, useShared } from '../api'
 import { plural } from '../format'
 import { Dialog } from '../parts'
+import { AskAi } from '../LocalAi'
 import { Shot } from '../Shot'
 
 /** A text that can be changed in place. It is saved when the user leaves it. */
@@ -22,8 +23,10 @@ function Text({ value, label, placeholder, isLong = false, className, onSave }: 
 }
 
 export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop: Sop; onBack(): void }) {
-  const { act, say } = useShared()
+  const { state, act, say } = useShared()
   const [sop, setSop] = useState(saved)
+  const [words, setWords] = useState(saved.wordsFrom)
+  if (words !== saved.wordsFrom) { setWords(saved.wordsFrom); setSop(saved) } // the AI has added its words
   const [asks, setAsks] = useState<'approved' | 'delete' | null>(null)
   const pictures = new Map(view.steps.map((step) => [step.id, step.picture]))
   const hasPictures = view.steps.some(({ picture }) => picture)
@@ -60,6 +63,7 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
         <Text className="big" label="Title" value={sop.title} onSave={(title) => save({ title })} />
         <Text label="Purpose" isLong placeholder="What is this good for?" value={sop.purpose} onSave={(purpose) => save({ purpose })} />
       </div>
+      {state.model && !sop.isApproved && <AskAi model={state.model} id={view.id} isDone={sop.wordsFrom !== null} />}
       {sop.question && (
         <div className="question"><b>A question from the local AI</b><p>{sop.question}</p><button className="quiet-button" onClick={() => save({ question: null })}>Done</button></div>
       )}

@@ -13,10 +13,12 @@ import { MAX_GAP } from '../core/tracker'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
 import { EXAMPLE_END, ExampleWatcher } from './example-task'
-import { coverPicture, saveRecording } from './export'
+import { coverPicture, markedPicture, saveRecording } from './export'
 import { serve } from './ipc'
 import { Journal } from './journal'
 import { MacProbe, OtherProbe, type Probe } from './probe'
+import { LlamaAi } from './local-ai'
+import { MODEL, ModelFiles } from './model'
 import { Recorder } from './recorder'
 import { Recordings } from './recordings'
 import { loadSettings, readSettings } from './settings'
@@ -25,6 +27,7 @@ import { OLD_NAME, takeOldData } from './old-data'
 import { TaskRecorder } from './task-recorder'
 import { createTray } from './tray'
 import { MacWatcher } from './watcher'
+import { WordWriter } from './words'
 
 const isMac = process.platform === 'darwin'
 const example = process.env.BINOM_EXAMPLE === '1' || process.argv.includes('--example')
@@ -60,7 +63,13 @@ function run(): void {
   }
   let settings = loadSettings(store)
   const journal = new Journal(store)
-  const ai = new AiNames(store, journal)
+  // The local AI: its files, the program that runs it, and what it may do.
+  const canRunAi = isMac && process.arch === 'arm64'
+  const files = new ModelFiles(process.env.BINOM_MODEL ?? join(app.getPath('userData'), 'model'), MODEL.files, () => changed())
+  const llama = new LlamaAi(MODEL.name, join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'native/bin'), 'llama/llama-server'), files)
+  /** Task names can wait until nobody uses the computer. */
+  const isQuiet = (): boolean => !powerMonitor.isOnBatteryPower() && powerMonitor.getSystemIdleTime() >= 120 && !tasks?.state()
+  const ai = new AiNames(store, journal, llama, isQuiet)
   let window: BrowserWindow | null = null
   let bar: BrowserWindow | null = null
   let pictures = false
@@ -77,6 +86,7 @@ function run(): void {
   })
 
   const recordings = new Recordings(store, folder)
+  const writer = new WordWriter(recordings, llama, (id, step) => markedPicture(recordings, id, step), () => changed())
   const tasks = isMac || example ? new TaskRecorder({
     recordings, watcher: example ? new ExampleWatcher() : new MacWatcher(program('task-watcher')), now, exclusions: () => settings,
     mayTakePictures: () => example || pictures,
@@ -111,6 +121,7 @@ function run(): void {
       browsers: recorder.browsers,
       pictures: !isMac ? 'not needed' : example || pictures ? 'granted' : 'missing',
       tasks: tasks && { running: tasks.state(), problem: tasks.problem, stopKeys: isMac ? '⌃⌥S' : 'Ctrl+Alt+S' },
+      model: canRunAi ? { ...files.state(), working: writer.working, failed: writer.failed } : null,
       welcomed: store.setting('welcomed') === true, settings,
     }
   }
@@ -282,7 +293,6 @@ function run(): void {
       await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`)
     },
     askBrowser: (appId) => recorder.askBrowser(appId),
-    aiStatus: () => (example ? Promise.resolve({ available: false, reason: 'The example does not use AI.' }) : ai.status()),
     deleteLastHour: async () => { recorder.restart(); store.deleteSince(now() - HOUR); changed() },
     deleteEverything: async () => {
       const { response } = await dialog.showMessageBox({
@@ -322,7 +332,15 @@ function run(): void {
     removePictures: async (id, step) => { recordings.removePictures(id, step) },
     coverPicture: async (id, step, area) => { coverPicture(recordings, id, step, area) },
     setVaries: async (id, step, varies) => { recordings.change(id, (one) => { one.steps.find((each) => each.id === step)!.varies = varies }) },
-    writeSop: async (id) => { recordings.writeFacts(id); changed() },
+    writeSop: async (id) => {
+      recordings.writeFacts(id)
+      changed()
+      void writer.write(id) // the facts are there at once, the words follow
+    },
+    writeWords: async (id) => { void writer.write(id) },
+    modelLoad: async () => { if (canRunAi && !(example && !process.env.BINOM_MODEL)) void files.load() },
+    modelCancel: async () => files.cancel(),
+    modelRemove: async () => { llama.stop(); files.remove() },
     saveSop: async (id, sop) => { if (!recordings.saveSop(id, sop)) throw new Error('Refused: this is no SOP of that recording') },
     removeRecording: async (id) => { recordings.remove(id) },
     saveRecording: (id, kind) => saveRecording(recordings, id, kind),
@@ -350,7 +368,7 @@ function run(): void {
   app.on('second-instance', show)
   app.on('window-all-closed', () => undefined)
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { void tasks?.stop(); recorder.close(); helper?.close(); store.close() })
+  app.on('will-quit', () => { void tasks?.stop().catch(() => undefined); files.cancel(); llama.close(); recorder.close(); helper?.close(); store.close() })
 
   // The first start and Settings show at once what was allowed, also while nothing is recorded.
   let access = ''
@@ -368,7 +386,7 @@ function run(): void {
   setInterval(tidy, HOUR)
   if (!example) {
     setInterval(() => {
-      if (settings.aiNames) void ai.improve(today(), now()).then((found) => { if (found > 0) changed() })
+      if (settings.aiNames && isQuiet()) void ai.improve(today(), now()).then((found) => { if (found > 0) changed() })
     }, HOUR / 12)
   }
   recorder.run()

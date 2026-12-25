@@ -17,6 +17,7 @@ mac:
   extraResources:
     - { from: native/bin/front-window, to: front-window }
     - { from: native/bin/task-watcher, to: task-watcher }
+    - { from: native/bin/llama, to: llama }
   extendInfo:
     NSAppleEventsUsageDescription: Binom reads the title and address of the page in front, to work out your tasks. Private windows stay hidden.
 win:

@@ -3,7 +3,7 @@ import type { Api, Method } from '../core/api'
 
 const METHODS: Method[] = [
   'state', 'day', 'block', 'range', 'repeats', 'icon', 'record', 'rename', 'recategorize', 'mergeUp',
-  'split', 'saveSettings', 'welcomeDone', 'openPermission', 'askBrowser', 'aiStatus', 'deleteLastHour',
+  'split', 'saveSettings', 'welcomeDone', 'openPermission', 'askBrowser', 'modelLoad', 'modelCancel', 'modelRemove', 'writeWords', 'deleteLastHour',
   'deleteEverything', 'exportSop', 'taskStart', 'taskPause', 'taskNote', 'taskStop', 'recordings', 'recording', 'picture',
   'removeStep', 'removePictures', 'coverPicture', 'setVaries', 'writeSop', 'saveSop', 'removeRecording', 'saveRecording',
 ]

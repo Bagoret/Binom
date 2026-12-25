@@ -242,6 +242,18 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; }
 .welcome-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .welcome-foot .quiet-button { min-height: 40px; padding: 0 20px; border-radius: 10px; }
 
+/* Local AI */
+.block { display: block; font-weight: 400; }
+.load { display: flex; align-items: center; gap: 12px; }
+progress { appearance: none; flex: 1; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--press); }
+progress::-webkit-progress-bar { background: var(--press); }
+progress::-webkit-progress-value { background: var(--meter); }
+.ask-ai { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--lift); }
+.ask-ai p { flex: 1; } .ask-ai svg, .ask-ai button { flex: none; }
+.spin { width: 16px; height: 16px; border: 2px solid var(--press); border-top-color: var(--meter); border-radius: 50%; animation: turn 1s linear infinite; flex: none; }
+@keyframes turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
 /* Recorded tasks */
 .red { color: var(--rec); }
 .stacked { display: grid; gap: 6px; font-weight: 500; margin-bottom: 24px; }

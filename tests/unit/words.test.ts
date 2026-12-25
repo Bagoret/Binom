@@ -17,7 +17,7 @@ let asked: Question[]
 let answers: (string | (() => string))[]
 const ai: LocalAi = { name: 'Small', isReady: true, ask: (question) => { asked.push(question); const next = answers.shift()!; return Promise.resolve(typeof next === 'function' ? next() : next) } }
 const writer = (): WordWriter => new WordWriter(recordings, ai, () => Buffer.from('jpeg'), () => undefined)
-const TEXT = JSON.stringify({ title: 'Print an order', purpose: 'Get the label.', question: 'Which printer?', steps: [{ id: 1, why: 'Opens it.' }, { id: 9, why: 'Made up.' }], groups: [{ first: 1, title: 'Print' }] })
+const TEXT = JSON.stringify({ title: 'Print an order', purpose: 'Get the label.', question: 'Which printer?', steps: [{ id: 1, why: 'Opens it.' }, { id: 2, why: 'A guess about a guess.' }, { id: 9, why: 'Made up.' }], groups: [{ first: 1, title: 'Print' }] })
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'binom-'))
@@ -35,7 +35,7 @@ it('adds words to the facts, and shows a picture only for the element without a 
   await writer().write(id)
   const sop = recordings.get(id)!.sop!
   expect(sop).toMatchObject({ title: 'Print an order', purpose: 'Get the label.', question: 'Which printer?', wordsFrom: 'Small' })
-  expect(sop.steps).toMatchObject([{ id: 1, text: 'In shop.example, click "Orders".', why: 'Opens it.', group: 'Print' }, { id: 2, text: 'Click the marked button.', guess: 'Print', isUnclear: true, why: 'Prints the label.' }])
+  expect(sop.steps).toMatchObject([{ id: 1, text: 'In shop.example, click "Orders".', why: 'Opens it.', group: 'Print' }, { id: 2, text: 'Click the marked button.', guess: 'Print', isUnclear: true, why: '' }])
   expect(asked.map(({ jpeg }) => !!jpeg)).toEqual([false, true])
 })
 it('leaves alone what the user wrote in the meantime', async () => {

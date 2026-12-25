@@ -30,7 +30,7 @@ export class WordWriter {
         const { question } = words
         try {
           const seen = JSON.parse(answer) as object
-          words = { ...applyWords(words, recording, JSON.stringify({ steps: [{ ...seen, id: step.id }] }), this.ai.name).sop, question }
+          words = { ...applyWords(words, recording, JSON.stringify({ steps: [{ name: (seen as { name?: unknown }).name, id: step.id }] }), this.ai.name).sop, question }
         } catch { /* it stays without a name */ }
       }
       this.recordings.change(id, (one) => {
@@ -41,7 +41,8 @@ export class WordWriter {
           title: one.sop.title === facts.title ? words.title : one.sop.title, purpose: one.sop.purpose || words.purpose,
           steps: one.sop.steps.map((step) => {
             const { why, group, guess } = byId.get(step.id)!
-            return { ...step, why: step.why || why, group: step.group ?? group, guess: step.isUnclear ? guess : null }
+            // A reason for an element that nobody could name would be a guess that looks like a fact.
+            return { ...step, why: step.why || (step.isUnclear ? '' : why), group: step.group ?? group, guess: step.isUnclear ? guess : null }
           }),
         }
       })

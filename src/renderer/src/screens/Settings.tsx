@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { Settings as Values } from '../../../core/api'
 import { siteFromInput } from '../../../core/privacy'
 import { Access } from '../Access'
-import { api, useQuery, useShared } from '../api'
+import { api, useShared } from '../api'
+import { LocalAi } from '../LocalAi'
 import { Dialog } from '../parts'
 
 function Exclusions({ label, hint, placeholder, values, check, onChange }: {
@@ -49,9 +50,8 @@ function Switch({ label, hint, value, disabled, onChange }: { label: string; hin
 }
 
 export function Settings() {
-  const { state, version, act } = useShared()
+  const { state, act } = useShared()
   const { settings } = state
-  const { data: ai } = useQuery(() => api.aiStatus(), String(Math.floor(version / 3)))
   const [asking, setAsking] = useState(false)
   const [keepLess, setKeepLess] = useState<number | null>(null)
   const save = (change: Partial<Values>, done = 'Saved'): void => void act(() => api.saveSettings({ ...settings, ...change }), done)
@@ -77,7 +77,7 @@ export function Settings() {
 
       <section aria-labelledby="s-data">
         <h2 id="s-data">Your data</h2>
-        <p className="quiet">Everything stays in a file on this computer. Binom has no account and sends nothing.</p>
+        <p className="quiet">Everything stays in a file on this computer. Binom has no account and sends nothing. It uses the internet only if you load the local AI below.</p>
         <div className="setting-line">
           <label htmlFor="keep">Keep recordings for</label>
           <select id="keep" value={settings.keepDays} onChange={(event) => keep(Number(event.target.value))}>
@@ -93,13 +93,16 @@ export function Settings() {
         </div>
       </section>
 
+      {state.model && (
+        <LocalAi model={state.model}>
+          <Switch label="Suggest task names" hint="Only while the computer is plugged in and nobody uses it. The names are marked AI, and yours always win."
+            value={settings.aiNames} disabled={!settings.aiNames && state.model.at !== 'ready'} onChange={(aiNames) => save({ aiNames })} />
+        </LocalAi>
+      )}
+
       <section aria-labelledby="s-more">
         <h2 id="s-more">More</h2>
         <Switch label="Open at login" hint="Binom starts in the menu bar when you log in." value={settings.openAtLogin} onChange={(openAtLogin) => save({ openAtLogin })} />
-        <Switch label="Better task names from local AI"
-          hint={!ai ? 'Looking for Ollama.' : ai.available ? `Uses ${ai.model} through Ollama on this computer. It gets titles and sites, and nothing leaves the computer.`
-            : `${ai.reason} With Ollama, a model on this computer can suggest names. It gets titles and sites, and nothing leaves the computer.`}
-          value={settings.aiNames} disabled={!settings.aiNames && !ai?.available} onChange={(aiNames) => save({ aiNames })} />
       </section>
       <p className="quiet version">Binom {state.version}</p>
 

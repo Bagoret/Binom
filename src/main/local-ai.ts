@@ -22,6 +22,10 @@ const freePort = (): Promise<number> => new Promise((resolve, reject) => {
   })
 })
 
+/** Its input is a pipe from Binom. When that closes, also because Binom was killed, the program ends too. */
+export const aiProcess = (program: string, args: string[]): [string, string[]] =>
+  ['/bin/sh', ['-c', 'exec 3<&0; "$0" "$@" 3<&- </dev/null & p=$!; (read _ <&3; kill $p) 2>/dev/null & wait $p', program, ...args]]
+
 /** Runs llama.cpp on this computer only: 127.0.0.1, a new port and a new key each time, offline. */
 export class LlamaAi implements LocalAi {
   private running: { child: ChildProcess; address: string; key: string } | null = null
@@ -69,10 +73,11 @@ export class LlamaAi implements LocalAi {
   private async start(): Promise<{ address: string; key: string }> {
     if (this.isClosed) throw new Error('Binom is closing')
     const [port, key] = [await freePort(), randomBytes(24).toString('hex')]
-    const child = spawn(this.program, ['-m', this.files.path(0), '--mmproj', this.files.path(1), '--host', '127.0.0.1', '--port', String(port),
-      '-c', '8192', '-np', '1', '-ngl', '99', '--jinja', '--offline', '--reasoning', 'off', '--log-disable'], { stdio: 'ignore', env: { LLAMA_API_KEY: key } })
+    const child = spawn(...aiProcess(this.program, ['-m', this.files.path(0), '--mmproj', this.files.path(1), '--host', '127.0.0.1', '--port', String(port),
+      '-c', '8192', '-np', '1', '-ngl', '99', '--jinja', '--offline', '--reasoning', 'off', '--log-disable']), { stdio: ['pipe', 'ignore', 'ignore'], env: { LLAMA_API_KEY: key } })
     let hasEnded = false
     const ended = (): void => { hasEnded = true; if (this.running?.child === child) this.running = null }
+    child.stdin.on('error', () => undefined)
     child.on('error', ended).on('exit', ended)
     const running = { child, address: `http://127.0.0.1:${port}`, key }
     this.running = running
@@ -88,7 +93,7 @@ export class LlamaAi implements LocalAi {
 
   stop(): void {
     if (this.rest) clearTimeout(this.rest)
-    this.running?.child.kill()
+    this.running?.child.stdin?.end()
     this.running = null
   }
 

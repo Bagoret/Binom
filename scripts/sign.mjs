@@ -25,6 +25,8 @@ export function sign(app) {
   const code = (path, ...more) => run('codesign', '--force', '--sign', who, '--timestamp=none', ...more, path)
   const resources = join(app, 'Contents/Resources')
   for (const name of ['front-window', 'task-watcher']) code(join(resources, name), '--identifier', `app.binom.desktop.${name}`)
+  const llama = join(resources, 'llama')
+  for (const name of readdirSync(llama).filter((one) => /\.dylib$|^llama-server$/.test(one))) code(join(llama, name))
   const frameworks = join(app, 'Contents/Frameworks')
   for (const name of readdirSync(frameworks)) code(join(frameworks, name), '--deep')
   code(app)

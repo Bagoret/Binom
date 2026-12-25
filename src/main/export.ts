@@ -25,6 +25,13 @@ export function coverPicture(recordings: Recordings, id: number, step: number, a
   recordings.change(id, (one) => { one.steps.find((each) => each.id === step)!.picture!.version++ })
 }
 
+/** The picture of a step with a frame around its element. */
+export function markedPicture(recordings: Recordings, id: number, step: number): Buffer | null {
+  const jpeg = recordings.picture(id, step)
+  const mark = recordings.get(id)?.steps.find((one) => one.id === step)?.picture?.mark
+  return jpeg && (mark ? changed(jpeg, (pixels, width, height) => outline(pixels, width, height, mark)) : jpeg)
+}
+
 /** Adds a number instead of writing over something. */
 export function freePath(path: string): string {
   const [, stem, end] = /^(.*?)(\.[^./\\]+)?$/.exec(path)!
@@ -43,11 +50,7 @@ export async function saveRecording(recordings: Recordings, id: number, kind: 'm
     ...(kind === 'pdf' ? { filters: [{ name: 'PDF', extensions: ['pdf'] }] } : { message: 'A folder with the SOP, its pictures and the steps as JSON' }),
   })
   if (!filePath) return null
-  const marked = (step: number): Buffer | null => {
-    const jpeg = recordings.picture(id, step)
-    const mark = recording.steps.find((one) => one.id === step)?.picture?.mark
-    return jpeg && (mark ? changed(jpeg, (pixels, width, height) => outline(pixels, width, height, mark)) : jpeg)
-  }
+  const marked = (step: number): Buffer | null => markedPicture(recordings, id, step)
   if (kind === 'markdown') {
     const folder = freePath(filePath)
     mkdirSync(join(folder, 'pictures'), { recursive: true })

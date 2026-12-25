@@ -24,7 +24,7 @@ export const CHECKS: Record<Method, Check[]> = {
   record: [oneOf('start', 'stop', 'hour')], rename: [id, isDay, text(120)],
   recategorize: [id, isDay, isCategory], mergeUp: [id, isDay], split: [id],
   saveSettings: [isObject], welcomeDone: [],
-  openPermission: [oneOf('titles', 'browser', 'pictures')], askBrowser: [text(200)], aiStatus: [], deleteLastHour: [],
+  openPermission: [oneOf('titles', 'browser', 'pictures')], askBrowser: [text(200)], modelLoad: [], modelCancel: [], modelRemove: [], writeWords: [id], deleteLastHour: [],
   deleteEverything: [], exportSop: [text(1000)],
   taskStart: [(value) => typeof value === 'string' && value.length <= 120], taskPause: [isTrueFalse], taskNote: [text(500)], taskStop: [],
   recordings: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
