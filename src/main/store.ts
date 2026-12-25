@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { isAppExcluded, isSiteExcluded, type Exclusions } from '../core/privacy'
@@ -23,8 +23,12 @@ CREATE TABLE IF NOT EXISTS lessons (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS apps (app_id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL) STRICT;
 `
-const VERSION = 1
+const VERSION = 2
+/** A copy from before a new version of the database, in case something went wrong. */
+const COPY = 'worktrace-before-update.sqlite'
+const COPY_KEPT = 14 * DAY
 
 type EditKind = 'name' | 'category' | 'ai' | 'cut' | 'join'
 type Row = Record<string, unknown>
@@ -39,6 +43,7 @@ const toSession = (row: Row): Session => ({
 /** All that Worktrace keeps. One file, which only this user can read. */
 export class Store implements SessionSink {
   private readonly db: DatabaseSync
+  private readonly copy: string
 
   constructor(folder: string) {
     mkdirSync(folder, { recursive: true, mode: 0o700 })
@@ -52,6 +57,12 @@ export class Store implements SessionSink {
       this.db.close()
       throw new Error('This data was written by a newer Worktrace.')
     }
+    this.copy = join(folder, COPY)
+    if (version > 0 && version < VERSION) {
+      this.dropCopy()
+      this.db.prepare('VACUUM INTO ?').run(this.copy)
+      chmodSync(this.copy, 0o600)
+    } else if ((statSync(this.copy, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) < Date.now() - COPY_KEPT) this.dropCopy()
     this.db.exec(`${SCHEMA} PRAGMA user_version = ${VERSION}`)
   }
 
@@ -198,9 +209,36 @@ export class Store implements SessionSink {
     this.shrink()
   }
 
-  /** Deleted text must also leave the file and its log. */
+  private dropCopy(): void {
+    rmSync(this.copy, { force: true })
+  }
+
+  /** Deleted text must also leave the file, its log and the copy. */
   private shrink(): void {
+    this.dropCopy()
     this.db.exec('PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE)')
+  }
+
+  // Recorded tasks. What they hold is known in recordings.ts
+
+  addRecording(data: string): number {
+    return this.run('INSERT INTO recordings (data) VALUES (?)', data)
+  }
+
+  saveRecording(id: number, data: string): void {
+    this.run('UPDATE recordings SET data = ? WHERE id = ?', data, id)
+  }
+
+  recording(id: number): string | null {
+    return (this.db.prepare('SELECT data FROM recordings WHERE id = ?').get(id)?.data as string | undefined) ?? null
+  }
+
+  recordingIds(): number[] {
+    return this.db.prepare('SELECT id FROM recordings ORDER BY id DESC').all().map(({ id }) => id as number)
+  }
+
+  deleteRecording(id: number): void {
+    this.run('DELETE FROM recordings WHERE id = ?', id)
   }
 
   // Settings

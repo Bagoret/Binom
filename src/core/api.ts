@@ -1,4 +1,6 @@
 import type { Repeat } from './repeats'
+import type { Recording, Sop } from './sop-doc'
+import type { Area } from './steps'
 import type { AppTotal, CategoryTotal, TaskTotal } from './summary'
 import type { Category, NameSource, Place, Session, TaskBlock } from './types'
 
@@ -12,6 +14,20 @@ export interface BrowserState {
   /** did a page of it arrive, by whatever way? null: not tried yet */
   visible: boolean | null
 }
+
+export type RecordingState = 'recording' | 'review' | 'draft' | 'approved'
+export interface RecordingRow {
+  id: number
+  title: string
+  started: number
+  ended: number
+  state: RecordingState
+  steps: number
+  apps: { app: string; appId: string }[]
+}
+export interface RecordingView extends Recording { id: number; state: RecordingState; sop: Sop | null }
+/** the task that is being recorded */
+export interface TaskState { id: number; name: string; steps: number; isPaused: boolean; elapsed: number }
 
 export interface Settings {
   excludedApps: string[]
@@ -37,6 +53,10 @@ export interface AppState {
   currentTask: { id: number; name: string; category: Category } | null
   titles: Permission
   browsers: BrowserState[]
+  /** may Worktrace take pictures of windows, for recorded tasks only? */
+  pictures: Permission
+  /** null if this system cannot record tasks */
+  tasks: { running: TaskState | null; problem: string | null; stopKeys: string } | null
   welcomed: boolean
   settings: Settings
 }
@@ -77,12 +97,30 @@ export interface Api {
   split(session: number): Promise<void>
   saveSettings(settings: Settings): Promise<Settings>
   welcomeDone(): Promise<void>
-  openPermission(which: 'titles' | 'browser'): Promise<void>
+  openPermission(which: 'titles' | 'browser' | 'pictures'): Promise<void>
   askBrowser(appId: string): Promise<void>
   aiStatus(): Promise<AiStatus>
   deleteLastHour(): Promise<void>
   deleteEverything(): Promise<boolean>
   exportSop(id: string): Promise<string | null>
+  taskStart(name: string): Promise<void>
+  taskPause(isPaused: boolean): Promise<void>
+  taskNote(text: string): Promise<void>
+  taskStop(): Promise<void>
+  recordings(): Promise<RecordingRow[]>
+  recording(id: number): Promise<RecordingView | null>
+  /** as a data address */
+  picture(id: number, step: number): Promise<string | null>
+  removeStep(id: number, step: number): Promise<void>
+  /** null: all of them */
+  removePictures(id: number, step: number | null): Promise<void>
+  coverPicture(id: number, step: number, area: Area): Promise<void>
+  setVaries(id: number, step: number, varies: boolean): Promise<void>
+  writeSop(id: number): Promise<void>
+  saveSop(id: number, sop: Sop): Promise<void>
+  removeRecording(id: number): Promise<void>
+  /** the name of the file or folder, or null if the user cancelled */
+  saveRecording(id: number, kind: 'markdown' | 'pdf'): Promise<string | null>
 }
 export type Method = keyof Api
 export type { Category, NameSource, Repeat, Session }

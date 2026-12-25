@@ -1,0 +1,81 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { readPage } from '../core/browser'
+import type { Picture, TaskEvent } from '../core/steps'
+
+export type Shot = Omit<Picture, 'file' | 'version'>
+
+/** Tells what the user does while a task is recorded. */
+export interface Watcher {
+  /** `number` names the event for `shoot`. `onEnd` is called when it stops by itself. */
+  start(onEvent: (event: TaskEvent, number: number) => void, onEnd: (reason: string) => void): Promise<void>
+  /** a picture of the window of that event, stored at `path` */
+  shoot(number: number, path: string): Promise<Shot | null>
+  stop(): void
+}
+
+type Line = { ready: true } | { error: string } | { shot: number; picture: Shot | null } |
+  (Omit<TaskEvent, 'at'> & { event: number; seen: { title: string; url: string } | null })
+
+const START_LIMIT = 5000
+const SHOT_LIMIT = 4000
+
+/** The helper of native/task-watcher.m. It runs only while a task is recorded. */
+export class MacWatcher implements Watcher {
+  private child: ChildProcessWithoutNullStreams | null = null
+  private readonly shots = new Map<number, (shot: Shot | null) => void>()
+
+  constructor(private readonly program: string) {}
+
+  start(onEvent: (event: TaskEvent, number: number) => void, onEnd: (reason: string) => void): Promise<void> {
+    this.stop()
+    const child = spawn(this.program, [], { env: {} })
+    this.child = child
+    child.stdin.on('error', () => undefined)
+    child.stderr.resume()
+    return new Promise((resolve, reject) => {
+      let isReady = false
+      let reason = 'The helper for recording ended.'
+      const timer = setTimeout(() => { reason = 'The helper for recording did not start.'; child.kill() }, START_LIMIT)
+      const ended = (): void => {
+        clearTimeout(timer)
+        for (const done of this.shots.values()) done(null)
+        this.shots.clear()
+        if (!isReady) reject(new Error(reason))
+        else if (this.child === child) { this.child = null; onEnd(reason) }
+      }
+      child.on('error', ended)
+      child.on('exit', ended)
+      createInterface({ input: child.stdout }).on('line', (text) => {
+        if (this.child !== child) return
+        const line = JSON.parse(text) as Line
+        if ('ready' in line) { isReady = true; clearTimeout(timer); resolve() }
+        else if ('error' in line) reason = line.error
+        else if ('shot' in line) { this.shots.get(line.shot)?.(line.picture); this.shots.delete(line.shot) }
+        else {
+          const { event, seen, window, ...rest } = line
+          const isTold = window.privateWindow !== null // by the browser itself
+          onEvent({ ...rest, at: Date.now(), window: seen && !isTold ? { ...window, ...readPage(window.appId, seen.title, seen.url) } : window }, event)
+        }
+      })
+    })
+  }
+
+  shoot(number: number, path: string): Promise<Shot | null> {
+    const { child } = this
+    if (!child || /[\r\n]/.test(path)) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.shots.delete(number); resolve(null) }, SHOT_LIMIT)
+      this.shots.set(number, (shot) => { clearTimeout(timer); resolve(shot) })
+      child.stdin.write(`shoot ${number} ${path}\n`)
+    })
+  }
+
+  /** The end of its input lets the helper put back what it changed in other apps. */
+  stop(): void {
+    const { child } = this
+    this.child = null
+    child?.stdin.end()
+    if (child) setTimeout(() => child.kill(), 2000).unref()
+  }
+}
