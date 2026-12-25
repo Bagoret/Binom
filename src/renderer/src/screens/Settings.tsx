@@ -5,6 +5,7 @@ import { siteFromInput } from '../../../core/privacy'
 import { Access } from '../Access'
 import { api, useShared } from '../api'
 import { LocalAi } from '../LocalAi'
+import { Understand } from '../Understand'
 import { Dialog } from '../parts'
 
 function Exclusions({ label, hint, placeholder, values, check, onChange }: {
@@ -92,6 +93,19 @@ export function Settings() {
           </span>
         </div>
       </section>
+
+      {state.follow && (
+        <section aria-labelledby="s-look">
+          <h2 id="s-look">Understand my tasks</h2>
+          <Understand />
+          <div className="setting-line">
+            <label htmlFor="keep-pictures">Keep pictures for<span className="quiet block">Pictures in your SOPs stay. All others take at most 2 GB.</span></label>
+            <select id="keep-pictures" value={settings.keepPictures} onChange={(event) => save({ keepPictures: Number(event.target.value) })}>
+              <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option>
+            </select>
+          </div>
+        </section>
+      )}
 
       {state.model && (
         <LocalAi model={state.model}>

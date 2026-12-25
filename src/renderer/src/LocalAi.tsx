@@ -6,7 +6,7 @@ import { api, useShared } from './api'
 type Model = NonNullable<AppState['model']>
 const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`
 
-function Progress({ model }: { model: Model }) {
+export function Progress({ model }: { model: Model }) {
   return (
     <div className="load">
       <progress max={model.size} value={model.done} aria-label="Loading the local AI" />
@@ -16,7 +16,7 @@ function Progress({ model }: { model: Model }) {
   )
 }
 
-const Load = ({ model, isMain = false }: { model: Model; isMain?: boolean }) => (
+export const Load = ({ model, isMain = false }: { model: Model; isMain?: boolean }) => (
   <button className={isMain ? 'main-button' : 'quiet-button'} onClick={() => void api.modelLoad()}>{model.done > 0 ? `Go on, ${gb(model.size - model.done)} left` : `Load ${gb(model.size)}`}</button>
 )
 
@@ -26,7 +26,7 @@ export function LocalAi({ model, children }: { model: Model; children: ReactNode
   return (
     <section aria-labelledby="s-ai">
       <h2 id="s-ai">Local AI</h2>
-      <p className="quiet">It adds a purpose and reasons to your SOPs, and guesses names of buttons that have none. It runs on this computer, and your pictures and texts never leave it. It needs about 4 GB of memory while it works.</p>
+      <p className="quiet">It describes your tasks, adds a purpose and reasons to your SOPs, and guesses names of buttons that have none. It runs on this computer, and your pictures and texts never leave it. It needs about 4 GB of memory while it works.</p>
       <div className="setting-line">
         <span>{model.name}<span className="quiet block">{model.at === 'ready' ? 'Ready to use' : `Loaded once from huggingface.co, licence Apache 2.0. This is the only time Binom uses the internet.`}</span></span>
         {model.at === 'ready' ? <button className="quiet-button" onClick={() => void act(() => api.modelRemove(), 'The local AI is deleted')}>Delete, frees {gb(model.size)}</button> : model.at === 'none' && <Load model={model} />}

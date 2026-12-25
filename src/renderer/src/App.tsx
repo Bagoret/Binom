@@ -26,7 +26,12 @@ export function App() {
   const [task, setTask] = useState<string | null>(null)
   const [recording, setRecording] = useState<number | null>(null)
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null)
-  const openRecording = useCallback((id: number | null) => { setRecording(id); setScreen('sops') }, [])
+  const [cameFrom, setCameFrom] = useState('sops')
+  const openRecording = useCallback((id: number | null, from = 'sops') => {
+    setRecording(id)
+    setScreen(id === null ? cameFrom : 'sops')
+    setCameFrom(id === null ? 'sops' : from)
+  }, [cameFrom])
   const startTask = useCallback((name = '') => setTask(name), [])
   useEffect(() => api.onReview((id) => { void refresh().then(() => openRecording(id)) }), [refresh, openRecording])
 
@@ -47,7 +52,7 @@ export function App() {
       say('That did not work. Nothing was changed. Please try again.', true)
     }
   }, [refresh, say])
-  const shared = useMemo<Shared | null>(() => state && { state, version, act, say, startTask, recording, openRecording }, [state, version, act, say, startTask, recording, openRecording])
+  const shared = useMemo<Shared | null>(() => state && { state, version, act, say, startTask, recording, cameFrom, openRecording }, [state, version, act, say, startTask, recording, cameFrom, openRecording])
   useEffect(() => { document.querySelector('main')?.scrollTo(0, 0) }, [screen, recording])
 
   if (!shared || !state) return null
@@ -60,14 +65,14 @@ export function App() {
           <div className="drag" />
           <nav aria-label="Screens">
             {SCREENS.map(({ id, label, icon: Icon }) => (
-              <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => { setScreen(id); setRecording(null) }}>
+              <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => { setScreen(id); setRecording(null); setCameFrom('sops') }}>
                 <Icon size={17} aria-hidden />{label}
               </button>
             ))}
           </nav>
           <p className={`side-state ${state.status}`}>
             <i aria-hidden />
-            {state.status === 'on' ? (state.away === 'idle' ? 'Waiting for you' : 'Recording')
+            {state.status === 'on' ? (state.away === 'idle' ? 'Waiting for you' : state.follow?.isLooking ? 'Recording and looking' : 'Recording')
               : state.pausedUntil ? `Paused until ${clock(state.pausedUntil, state.offset)}` : 'Not recording'}
           </p>
         </aside>

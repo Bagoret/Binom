@@ -1,3 +1,4 @@
+import type { Seen } from './alike'
 import type { Step } from './steps'
 
 export interface Recording {
@@ -46,7 +47,7 @@ export interface Sop {
   isApproved: boolean
 }
 
-const NOUNS: Record<string, string> = {
+export const NOUNS: Record<string, string> = {
   AXButton: 'button', AXLink: 'link', AXCheckBox: 'checkbox', AXRadioButton: 'option', AXPopUpButton: 'list', AXComboBox: 'list', AXMenuButton: 'menu button',
   AXTextField: 'field', AXTextArea: 'field', AXSearchField: 'search field', AXMenuItem: 'menu item', AXMenuBarItem: 'menu', AXTab: 'tab', AXImage: 'picture', AXSlider: 'slider',
   AXRow: 'row', AXCell: 'cell', AXDisclosureTriangle: 'arrow', AXSwitch: 'switch',
@@ -122,6 +123,17 @@ export function buildSop(recording: Recording): Sop {
   }
 }
 
+/** With other recordings of the same task: what was another one each time, and what was not always done. */
+export function applyRuns(sop: Sop, runs: Map<number, Seen>): Sop {
+  return {
+    ...sop, steps: sop.steps.map((step) => {
+      const run = runs.get(step.id)
+      if (!run || run.of < 2) return step
+      return { ...step, varies: run.changes ? true : step.varies, note: run.seen < run.of ? `Not always needed: done in ${run.seen} of ${run.of} recordings.` : step.note }
+    }),
+  }
+}
+
 // Words of a model
 
 export const WORDS_PROMPT = `You word a work instruction. The user message is JSON with the recorded steps of a task.
@@ -148,10 +160,14 @@ export function pictureQuestion({ app, site, title, element }: Pick<Step, 'app' 
   return JSON.stringify({ app, site, window: title, clicked: NOUNS[element?.role ?? ''] ?? 'element' })
 }
 
+export const stepFacts = ({ id, kind, app, site, title, element, key, note }: Step) => ({
+  id, action: kind, app, site, page: title, element: element?.name ?? null, type: NOUNS[element?.role ?? ''] ?? null, key, note,
+})
+
 export function questionFor({ name, steps, end }: Recording): string {
   return JSON.stringify({
     task: name || null,
-    steps: steps.map(({ id, kind, app, site, title, element, key, note }) => ({ id, action: kind, app, site, page: title, element: element?.name ?? null, type: NOUNS[element?.role ?? ''] ?? null, key, note })),
+    steps: steps.map(stepFacts),
     end: end?.title ?? null,
   })
 }
@@ -159,24 +175,30 @@ export function questionFor({ name, steps, end }: Recording): string {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const loose = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim()
 
+/** Words of a model in clean form. null if they quote a name or a number that was not recorded. */
+export function readWords(value: unknown, limit: number, recording: Recording): string | null {
+  if (value === undefined || value === null || value === '') return ''
+  const known = loose(questionFor(recording))
+  const clean = typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim() : ''
+  const quoted = [...clean.matchAll(/["“”„«»]([^"“”„«»]+)["“”„«»]|(?<!\p{L})['‘’]([^'‘’]+)['‘’](?!\p{L})/gu)].map((one) => loose(one[1] ?? one[2]!))
+  const numbers = clean.match(/\d+/g) ?? []
+  const isGood = clean !== '' && clean.length <= limit && !/[<>`]|https?:|www\./i.test(clean) &&
+    quoted.every((one) => known.includes(JSON.stringify(one).slice(1, -1))) && numbers.every((one) => new RegExp(`(?<!\\d)${one}(?!\\d)`).test(known))
+  return isGood ? clean : null
+}
+
 /** Puts the words of a model into the SOP. What does not hold against the recording is dropped, and listed. */
 export function applyWords(sop: Sop, recording: Recording, answer: string, model: string): { sop: Sop; dropped: string[] } {
   let given: unknown
   try { given = JSON.parse(answer) } catch { return { sop, dropped: ['no JSON'] } }
   if (!isObject(given)) return { sop, dropped: ['no JSON object'] }
   const dropped: string[] = []
-  const known = loose(questionFor(recording))
   const facts = new Map(recording.steps.map((step) => [step.id, step]))
 
   const text = (value: unknown, limit: number, what: string): string => {
-    if (value === undefined || value === null || value === '') return ''
-    const clean = typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim() : ''
-    const quoted = [...clean.matchAll(/["“”„«»]([^"“”„«»]+)["“”„«»]|(?<!\p{L})['‘’]([^'‘’]+)['‘’](?!\p{L})/gu)].map((one) => loose(one[1] ?? one[2]!))
-    const numbers = clean.match(/\d+/g) ?? []
-    const isGood = clean !== '' && clean.length <= limit && !/[<>`]|https?:|www\./i.test(clean) &&
-      quoted.every((one) => known.includes(JSON.stringify(one).slice(1, -1))) && numbers.every((one) => new RegExp(`(?<!\\d)${one}(?!\\d)`).test(known))
-    if (!isGood) dropped.push(what)
-    return isGood ? clean : ''
+    const words = readWords(value, limit, recording)
+    if (words === null) dropped.push(what)
+    return words ?? ''
   }
 
   const steps = sop.steps.map((step) => ({ ...step }))

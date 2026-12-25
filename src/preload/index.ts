@@ -4,7 +4,7 @@ import type { Api, Method } from '../core/api'
 const METHODS: Method[] = [
   'state', 'day', 'block', 'range', 'repeats', 'icon', 'record', 'rename', 'recategorize', 'mergeUp',
   'split', 'saveSettings', 'welcomeDone', 'openPermission', 'askBrowser', 'modelLoad', 'modelCancel', 'modelRemove', 'writeWords', 'deleteLastHour',
-  'deleteEverything', 'exportSop', 'taskStart', 'taskPause', 'taskNote', 'taskStop', 'recordings', 'recording', 'picture',
+  'deleteEverything', 'exportSop', 'taskStart', 'taskPause', 'taskNote', 'taskStop', 'recordings', 'seen', 'lookNow', 'recording', 'picture',
   'removeStep', 'removePictures', 'coverPicture', 'setVaries', 'writeSop', 'saveSop', 'removeRecording', 'saveRecording',
 ]
 const api = Object.fromEntries(METHODS.map((method) =>

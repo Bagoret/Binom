@@ -28,6 +28,8 @@ interface TrayDeps {
   pausedUntil(): number | null
   offset(): number
   toggle(): void
+  /** does it look at the screen? */
+  looks(): boolean
   /** null if tasks cannot be recorded here */
   task(): 'none' | 'running' | null
   toggleTask(): void
@@ -43,7 +45,7 @@ export function createTray(deps: TrayDeps): { update(): void } {
   const update = (): void => {
     const status = deps.status()
     const until = deps.pausedUntil()
-    const text = status === 'on' ? 'Recording'
+    const text = status === 'on' ? (deps.looks() ? 'Recording, and looking at your tasks' : 'Recording')
       : until === null ? 'Not recording' : `Paused until ${clock(until, deps.offset())}`
     const task = deps.task()
     if (`${text} ${task}` === shown) return

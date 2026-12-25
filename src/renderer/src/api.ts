@@ -20,7 +20,8 @@ export interface Shared {
   startTask(name?: string): void
   /** the recorded task that is open under SOPs */
   recording: number | null
-  openRecording(id: number | null): void
+  cameFrom: string
+  openRecording(id: number | null, from?: 'today'): void
 }
 export const SharedContext = createContext<Shared | null>(null)
 export function useShared(): Shared {

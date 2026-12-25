@@ -1,6 +1,7 @@
 import type { Repeat } from './repeats'
 import type { Recording, Sop } from './sop-doc'
 import type { Area } from './steps'
+import type { Notes, Story } from './story'
 import type { AppTotal, CategoryTotal, TaskTotal } from './summary'
 import type { Category, NameSource, Place, Session, TaskBlock } from './types'
 
@@ -15,7 +16,8 @@ export interface BrowserState {
   visible: boolean | null
 }
 
-export type RecordingState = 'recording' | 'review' | 'draft' | 'approved'
+/** `seen`: Binom noticed it during normal work, and nobody made an SOP of it yet */
+export type RecordingState = 'recording' | 'seen' | 'review' | 'draft' | 'approved'
 export interface RecordingRow {
   id: number
   title: string
@@ -25,7 +27,11 @@ export interface RecordingRow {
   steps: number
   apps: { app: string; appId: string }[]
 }
-export interface RecordingView extends Recording { id: number; state: RecordingState; sop: Sop | null }
+/** What Binom found by itself, and how far the local AI is with it. */
+export interface Found { auto?: true; looked?: 'waiting' | 'done' | 'failed'; notes?: Notes; story?: Story }
+export interface RecordingView extends Recording, Found { id: number; state: RecordingState; sop: Sop | null; /** how often this task was done, with this one */ times: number }
+/** a task that Binom noticed */
+export interface SeenRow extends RecordingRow { did: string; from: string | null; looked: 'waiting' | 'done' | 'failed'; times: number }
 /** the task that is being recorded */
 export interface TaskState { id: number; name: string; steps: number; isPaused: boolean; elapsed: number }
 
@@ -36,6 +42,10 @@ export interface Settings {
   keepDays: number
   openAtLogin: boolean
   aiNames: boolean
+  /** look at the screen during normal recording */
+  understand: boolean
+  /** days that pictures of noticed tasks stay */
+  keepPictures: number
 }
 
 export interface AppState {
@@ -57,6 +67,8 @@ export interface AppState {
   pictures: Permission
   /** null if this system cannot record tasks */
   tasks: { running: TaskState | null; problem: string | null; stopKeys: string } | null
+  /** the look at normal work. null if this system cannot do it */
+  follow: { isLooking: boolean; steps: number; waiting: number; isWorking: boolean; problem: string | null } | null
   /** null if this computer cannot run the local AI */
   model: (ModelState & { working: number | null; failed: number | null }) | null
   welcomed: boolean
@@ -116,6 +128,9 @@ export interface Api {
   taskNote(text: string): Promise<void>
   taskStop(): Promise<void>
   recordings(): Promise<RecordingRow[]>
+  /** the tasks that Binom noticed on a day */
+  seen(day: string): Promise<SeenRow[]>
+  lookNow(): Promise<void>
   recording(id: number): Promise<RecordingView | null>
   /** as a data address */
   picture(id: number, step: number): Promise<string | null>

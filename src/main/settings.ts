@@ -1,6 +1,6 @@
 import type { Settings } from '../core/api'
 import { siteFromInput } from '../core/privacy'
-import { DAYS_KEPT, type Store } from './store'
+import { DAYS_KEPT, PICTURE_DAYS, type Store } from './store'
 
 const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : []
@@ -15,6 +15,8 @@ export function readSettings(value: unknown): Settings {
     keepDays: DAYS_KEPT.find((days) => days === given.keepDays) ?? 90,
     openAtLogin: given.openAtLogin === true,
     aiNames: given.aiNames === true,
+    understand: given.understand === true,
+    keepPictures: PICTURE_DAYS.find((days) => days === given.keepPictures) ?? 7,
   }
 }
 

@@ -11,7 +11,8 @@ export interface Watcher {
   start(onEvent: (event: TaskEvent, number: number) => void, onEnd: (reason: string) => void): Promise<void>
   /** a picture of the window of that event, stored at `path` */
   shoot(number: number, path: string): Promise<Shot | null>
-  stop(): void
+  /** resolves when it has let go of the other apps */
+  stop(): Promise<void>
 }
 
 type Line = { ready: true } | { error: string } | { shot: number; picture: Shot | null } |
@@ -24,17 +25,18 @@ export const SHOT_LIMIT = 4000
 /** The helper of native/task-watcher.m. It runs only while a task is recorded. */
 export class MacWatcher implements Watcher {
   private child: ChildProcessWithoutNullStreams | null = null
+  private ending: Promise<void> = Promise.resolve()
   private readonly shots = new Map<number, (shot: Shot | null) => void>()
 
   constructor(private readonly program: string) {}
 
-  start(onEvent: (event: TaskEvent, number: number) => void, onEnd: (reason: string) => void): Promise<void> {
-    this.stop()
+  async start(onEvent: (event: TaskEvent, number: number) => void, onEnd: (reason: string) => void): Promise<void> {
+    await this.stop() // the end of an old one would undo what the new one needs
     const child = spawn(this.program, [], { env: {} })
     this.child = child
     child.stdin.on('error', () => undefined)
     child.stderr.resume()
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       let isReady = false
       let reason = 'The helper for recording ended.'
       const timer = setTimeout(() => { reason = 'The helper for recording did not start.'; child.kill() }, START_LIMIT)
@@ -73,10 +75,14 @@ export class MacWatcher implements Watcher {
   }
 
   /** The end of its input lets the helper put back what it changed in other apps. */
-  stop(): void {
+  stop(): Promise<void> {
     const { child } = this
     this.child = null
-    child?.stdin.end()
-    if (child) setTimeout(() => child.kill(), 2000).unref()
+    if (child) {
+      this.ending = new Promise((resolve) => { child.once('close', () => resolve()).once('error', () => resolve()) })
+      child.stdin.end()
+      setTimeout(() => child.kill(), 2000).unref()
+    }
+    return this.ending
   }
 }

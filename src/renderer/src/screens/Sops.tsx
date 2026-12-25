@@ -7,15 +7,15 @@ import { AppIcon, Empty } from '../parts'
 import { Editor } from './Editor'
 import { Review } from './Review'
 
-const WORDS: Record<RecordingState, string> = { recording: 'Recording', review: 'To check', draft: 'Draft', approved: 'Approved' }
+const WORDS: Record<RecordingState, string> = { recording: 'Recording', seen: 'Noticed', review: 'To check', draft: 'Draft', approved: 'Approved' }
 
 export function Sops() {
-  const { state, version, recording: open, openRecording, startTask } = useShared()
+  const { state, version, recording: open, openRecording, startTask, cameFrom } = useShared()
   const { data, failed } = useQuery(async () => ({ rows: await api.recordings(), view: open === null ? null : await api.recording(open), open }), `${version} ${open}`)
   const back = (): void => openRecording(null)
   if (open !== null) {
     if (!data || data.open !== open) return null
-    if (data.view) return data.view.sop ? <Editor key={open} view={data.view} sop={data.view.sop} onBack={back} /> : <Review view={data.view} onBack={back} />
+    if (data.view) return data.view.sop ? <Editor key={open} view={data.view} sop={data.view.sop} onBack={back} /> : <Review view={data.view} onBack={back} from={cameFrom === 'today' ? 'Today' : 'SOPs'} />
   }
   return (
     <div className="page">

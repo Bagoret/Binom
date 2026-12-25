@@ -115,7 +115,7 @@ describe('Journal', () => {
 describe('settings', () => {
   it('takes only what it knows', () => {
     expect(readSettings({ keepDays: 7, excludedSites: ['https://A.example/x', 'no'], excludedApps: [' x ', 3, ''], aiNames: 'yes', other: 1 }))
-      .toEqual({ keepDays: 90, excludedSites: ['a.example'], excludedApps: ['x'], aiNames: false, openAtLogin: false })
+      .toEqual({ keepDays: 90, excludedSites: ['a.example'], excludedApps: ['x'], aiNames: false, openAtLogin: false, understand: false, keepPictures: 7 })
     expect(readSettings(null).keepDays).toBe(90)
     expect(readSettings({ keepDays: 0 }).keepDays).toBe(0)
   })

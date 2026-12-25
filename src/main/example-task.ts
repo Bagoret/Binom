@@ -16,6 +16,7 @@ const SAVED = part('Order 1043 saved', '<p>The order was saved.</p><p><button cl
 const SITE = 'https://shop.example'
 type Scene = [page: string, title: string, path: string, target: string, event: Pick<TaskEvent, 'what'> & Partial<TaskEvent>]
 const named = (role: string, name: string | null): Pick<TaskEvent, 'element'> => ({ element: { role, name, secure: false } })
+const MAIL_APP = { app: 'Mail', appId: 'com.apple.mail', url: null, browser: false, privateWindow: null }
 const SCENES: Scene[] = [
   [ORDERS, 'Orders', '/orders', '#new', { what: 'click', ...named('AXButton', 'New order') }],
   [FORM, 'New order', '/orders/new', '#name', { what: 'click', ...named('AXTextField', 'Customer name') }],
@@ -25,23 +26,35 @@ const SCENES: Scene[] = [
   [FORM, 'New order', '/orders/new', '#save', { what: 'click', ...named('AXButton', 'Save order'), scrolled: true }],
   [SAVED, 'Order 1043 saved', '/orders/1043', '#print', { what: 'click', ...named('AXButton', null) }],
 ]
+const MESSAGE = part('Question about my order', '<p>From: Example person</p><p>Hello, when does my order arrive?</p><p><button id="reply">Reply</button></p>')
+const ANSWER = part('Question about my order', '<label>Message<input id="text"></label><p><button id="send">Send</button></p>')
+const MAIL: Scene[] = [
+  [MESSAGE, 'Question about my order', '', '#reply', { what: 'click', ...named('AXButton', 'Reply') }],
+  [ANSWER, 'Question about my order', '', '#text', { what: 'typing', ...named('AXTextArea', 'Message') }],
+  [ANSWER, 'Question about my order', '', '#send', { what: 'click', ...named('AXButton', 'Send') }],
+]
+/** Normal work: an order, an answer to a mail, and another order without gift wrap. */
+export const EXAMPLE_WORK: Scene[] = [...SCENES, ...MAIL, ...SCENES.filter(([, , , target]) => target !== '#gift')]
 export const EXAMPLE_END = { app: 'Google Chrome', site: 'shop.example', title: 'Label of order 1043' }
 
 export class ExampleWatcher implements Watcher {
   private window: BrowserWindow | null = null
   private timer: NodeJS.Timeout | null = null
 
+  /** `again`: goes on for ever, for trials of a whole day of work */
+  constructor(private readonly scenes = SCENES, private readonly pace = 450, private readonly again = false) {}
+
   async start(onEvent: (event: TaskEvent, number: number) => void): Promise<void> {
     this.window = new BrowserWindow({ width: 900, height: 560, show: false, frame: false, webPreferences: { sandbox: true, offscreen: true } })
     let i = 0
     const next = (): void => {
-      const [, title, path, , event] = SCENES[i]!
+      const [, title, path, , event] = this.scenes[i % this.scenes.length]!
       onEvent({
         at: Date.now(), element: null, secureFocus: false, ...event,
-        window: { app: 'Google Chrome', appId: 'com.google.Chrome', path: '', title, url: SITE + path, browser: true, privateWindow: false },
+        window: { path: '', title, ...(path ? { app: 'Google Chrome', appId: 'com.google.Chrome', url: SITE + path, browser: true, privateWindow: false } : MAIL_APP) },
       }, i)
       // Loading a page for each picture is slow, so nobody clicks on before it is there.
-      if (++i < SCENES.length) void this.queue.then(() => { if (this.window) this.timer = setTimeout(next, 450) })
+      if (++i < this.scenes.length || this.again) void this.queue.then(() => { if (this.window) this.timer = setTimeout(next, this.pace) })
     }
     this.timer = setTimeout(next, 300)
     return Promise.resolve()
@@ -57,7 +70,7 @@ export class ExampleWatcher implements Watcher {
 
   private async take(number: number, path: string): Promise<Shot | null> {
     const { window } = this
-    const [page, , , target] = SCENES[number]!
+    const [page, , , target] = this.scenes[number % this.scenes.length]!
     if (!window) return null
     await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
     const mark = (await window.webContents.executeJavaScript(`(() => { const box = document.querySelector('${target}').getBoundingClientRect()
@@ -73,10 +86,11 @@ export class ExampleWatcher implements Watcher {
     return { ...image.getSize(), mark }
   }
 
-  stop(): void {
+  stop(): Promise<void> {
     if (this.timer) clearTimeout(this.timer)
     const { window } = this
     this.window = null
     void this.queue.then(() => window?.destroy())
+    return Promise.resolve()
   }
 }

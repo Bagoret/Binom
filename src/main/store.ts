@@ -255,5 +255,6 @@ export class Store implements SessionSink {
   }
 }
 
+export const PICTURE_DAYS = [1, 7, 30] as const
 export const DAYS_KEPT = [30, 90, 0] as const // 0 is forever
 export const oldestKept = (now: number, days: number): number => now - days * DAY

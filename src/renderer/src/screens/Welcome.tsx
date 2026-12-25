@@ -2,9 +2,10 @@ import { Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Access } from '../Access'
 import { api, useShared } from '../api'
+import { Understand } from '../Understand'
 
 const RECORDED = ['The app you use and the title of its window', 'In browsers, the address of the page without its private parts', 'When you started and stopped']
-const NEVER = ['What you type or copy', 'Pictures of your screen, unless you press "Record a task"', 'The content of pages and documents', 'Private windows and password managers']
+const NEVER = ['What you type or copy', 'Pictures of your screen, unless you turn that on', 'The content of pages and documents', 'Private windows and password managers']
 
 export function Welcome() {
   const { state, act } = useShared()
@@ -45,6 +46,7 @@ export function Welcome() {
               <li>Closing the window does not stop it. Pause or Quit does.</li>
               <li>In Settings you can exclude apps and sites, and delete what was recorded.</li>
             </ul>
+            <Understand />
           </>
         )}
         <div className="welcome-foot">

@@ -6,6 +6,7 @@ import { api, useQuery, useShared } from '../api'
 import { Detail } from '../Detail'
 import { colour, dayName, longDate, plainDate } from '../format'
 import { Missing } from '../Missing'
+import { Noticed, Understand } from '../Understand'
 import { AppIcon, CategoryBar, CategoryTag, DateNav, Empty } from '../parts'
 
 function Recorder() {
@@ -102,6 +103,7 @@ export function Today() {
           </div>
         </header>
         {isToday && <Recorder />}
+        {isToday && <Understand />}
         {isToday && state.status === 'on' && <Missing />}
         {failed && <Empty title="This day could not be read"><p>Choose the day again, or restart Binom.</p></Empty>}
         {view && view.blocks.length === 0 && !failed && (
@@ -111,6 +113,7 @@ export function Today() {
               : <p>Use the arrows to look at another day.</p>}
           </Empty>
         )}
+        <Noticed day={day} isToday={isToday} />
         {view && view.blocks.length > 0 && (
           <>
             <section aria-label="Overview" className="overview">
@@ -119,7 +122,7 @@ export function Today() {
               <CategoryBar totals={view.categories} />
             </section>
             <section aria-labelledby="blocks-title">
-              <h2 id="blocks-title">Tasks</h2>
+              <h2 id="blocks-title">Time by app and page</h2>
               <ul className="rows">
                 {[...view.blocks].reverse().map((block) => (
                   <li key={block.id}>

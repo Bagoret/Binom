@@ -1,23 +1,27 @@
+import { execFile } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import {
   app, BrowserWindow, dialog, globalShortcut, Menu, nativeTheme, powerMonitor, screen, session, shell, systemPreferences,
 } from 'electron'
 import type { Api, AppState } from '../core/api'
 import { toSample } from '../core/privacy'
 import { sopDraft, sopFileName } from '../core/sop'
-import { dayOf, HOUR, offsetAt, SECOND } from '../core/time'
+import { DAY, dayOf, HOUR, MINUTE, offsetAt, SECOND } from '../core/time'
 import { MAX_GAP } from '../core/tracker'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
-import { EXAMPLE_END, ExampleWatcher } from './example-task'
+import { EXAMPLE_END, EXAMPLE_WORK, ExampleWatcher } from './example-task'
 import { coverPicture, markedPicture, saveRecording } from './export'
+import { Follower } from './follower'
 import { serve } from './ipc'
 import { Journal } from './journal'
 import { MacProbe, OtherProbe, type Probe } from './probe'
 import { LlamaAi } from './local-ai'
+import { Looker } from './looker'
 import { MODEL, ModelFiles } from './model'
 import { Recorder } from './recorder'
 import { Recordings } from './recordings'
@@ -48,7 +52,19 @@ const now = (): number => (example ? EXAMPLE_NOW + Date.now() - started : Date.n
 const offset = (at: number): number => (example ? 0 : offsetAt(at))
 const today = (): string => (example ? EXAMPLE_TODAY : dayOf(now(), offset(now())))
 
+/** Pictures of noticed tasks never take more than this. */
+const PICTURE_LIMIT = 2e9
+/** So long without input is a break, in seconds. */
+const BREAK = 30
+
 const STOP_KEYS = 'Control+Alt+S'
+
+/** On a battery that is nearly empty nothing extra runs. */
+async function hasPower(): Promise<boolean> {
+  if (!powerMonitor.isOnBatteryPower()) return true
+  const { stdout } = await promisify(execFile)('/usr/bin/pmset', ['-g', 'batt'])
+  return Number(/(\d+)%/.exec(stdout)?.[1] ?? 0) >= 30
+}
 
 const mayReadTitles = (): boolean => !isMac || systemPreferences.isTrustedAccessibilityClient(false)
 
@@ -74,6 +90,7 @@ function run(): void {
   let bar: BrowserWindow | null = null
   let pictures = false
   let quitting = false
+  let isHeld = false // the look at normal work has to wait
 
   const program = (name: string): string => (app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'native/bin', name))
   const helper = isMac ? new MacProbe(program('front-window'), mayReadTitles) : null
@@ -87,9 +104,16 @@ function run(): void {
 
   const recordings = new Recordings(store, folder)
   const writer = new WordWriter(recordings, llama, (id, step) => markedPicture(recordings, id, step), () => changed())
-  const tasks = isMac || example ? new TaskRecorder({
-    recordings, watcher: example ? new ExampleWatcher() : new MacWatcher(program('task-watcher')), now, exclusions: () => settings,
-    mayTakePictures: () => example || pictures,
+  const canFollow = isMac || example
+  // Both use the same helper, so that they never get in each other's way.
+  const watcher = new MacWatcher(program('task-watcher'))
+  const shared = { recordings, now, exclusions: () => settings, mayTakePictures: () => example || pictures, changed: () => changed() }
+  const work = process.env.BINOM_EXAMPLE_PACE ? new ExampleWatcher(EXAMPLE_WORK, Number(process.env.BINOM_EXAMPLE_PACE), true) : new ExampleWatcher(EXAMPLE_WORK)
+  const follower = canFollow ? new Follower({ ...shared, watcher: example ? work : watcher }) : null
+  const looker = new Looker(recordings, llama, (id, step) => markedPicture(recordings, id, step),
+    async () => !tasks?.state() && (example || (powerMonitor.getSystemIdleTime() >= BREAK && await hasPower())), () => changed())
+  const tasks = canFollow ? new TaskRecorder({
+    ...shared, watcher: example ? new ExampleWatcher() : watcher,
     front: async () => {
       if (example) return EXAMPLE_END
       const { window: front } = await probe.read()
@@ -97,8 +121,21 @@ function run(): void {
       const { app: name, site, title, hidden } = toSample(front, settings)
       return hidden ? null : { app: name, site, title }
     },
-    changed: () => changed(),
   }) : null
+  /** Looks at normal work only if the user wants it, while the daily log runs, and never beside a recorded task. */
+  const follow = (): void => {
+    const isAway = recorder.away === 'locked' || recorder.away === 'asleep'
+    void follower?.follow(settings.understand && recorder.status === 'on' && !isAway && permissionForTitles() === 'granted' && !isHeld && !tasks?.state())
+    follower?.tick(recorder.current)
+  }
+  /** Closes the task at hand first, and holds the next one back. */
+  const withoutFollowing = async (work: () => unknown): Promise<void> => {
+    isHeld = true
+    try {
+      await follower?.follow(false)
+      await work()
+    } finally { isHeld = false }
+  }
 
   const permissionForTitles = (): AppState['titles'] => {
     if (!isMac) return 'not needed'
@@ -121,6 +158,7 @@ function run(): void {
       browsers: recorder.browsers,
       pictures: !isMac ? 'not needed' : example || pictures ? 'granted' : 'missing',
       tasks: tasks && { running: tasks.state(), problem: tasks.problem, stopKeys: isMac ? '⌃⌥S' : 'Ctrl+Alt+S' },
+      follow: follower && { isLooking: follower.isLooking, steps: follower.steps, waiting: recordings.waiting().length, isWorking: looker.isWorking, problem: follower.problem },
       model: canRunAi ? { ...files.state(), working: writer.working, failed: writer.failed } : null,
       welcomed: store.setting('welcomed') === true, settings,
     }
@@ -130,12 +168,14 @@ function run(): void {
     status: () => recorder.status, pausedUntil: () => recorder.pausedUntil,
     offset: () => offset(now()),
     toggle: () => { if (recorder.status === 'on') recorder.stop(); else begin() },
+    looks: () => follower?.isLooking === true,
     task: () => tasks && (tasks.state() ? 'running' : 'none'),
     toggleTask: () => { void (tasks?.state() ? stopTask() : startTask('')).catch(() => show()) },
     hour: () => recorder.pauseForAnHour(), open: () => show(), quit: () => app.quit(),
   })
 
   function changed(): void {
+    follow()
     tray.update()
     for (const one of [window, bar]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('binom:changed')
     if (bar && !tasks?.state()) { // it ended by itself
@@ -167,9 +207,9 @@ function run(): void {
     bar = null
   }
   async function startTask(name: string): Promise<void> {
-    if (!tasks || tasks.state()) return
+    if (!tasks || tasks.state() || isHeld) return
     if (helper && !example) pictures = await helper.mayTakePictures()
-    await tasks.start(name)
+    await withoutFollowing(() => tasks.start(name))
     globalShortcut.register(STOP_KEYS, () => { void stopTask() })
     openBar()
     window?.hide()
@@ -238,6 +278,7 @@ function run(): void {
       const oldest = oldestKept(now(), settings.keepDays)
       store.deleteBefore(dayOf(oldest, offset(oldest)))
     }
+    recordings.tidy(settings.keepDays > 0 ? oldestKept(now(), settings.keepDays) : 0, now() - settings.keepPictures * DAY, PICTURE_LIMIT)
   }
 
   const icons = new Map<string, Promise<string | null>>()
@@ -278,6 +319,7 @@ function run(): void {
       store.setSetting('settings', settings)
       recorder.restart()
       store.hideExcluded(settings)
+      recordings.removeSeenWith(settings)
       applyLogin()
       tidy()
       changed()
@@ -293,17 +335,27 @@ function run(): void {
       await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${page}`)
     },
     askBrowser: (appId) => recorder.askBrowser(appId),
-    deleteLastHour: async () => { recorder.restart(); store.deleteSince(now() - HOUR); changed() },
+    deleteLastHour: async () => {
+      const from = now() - HOUR
+      await withoutFollowing(() => {
+        recorder.restart()
+        store.deleteSince(from)
+        recordings.removeSeenSince(from)
+      })
+      changed()
+    },
     deleteEverything: async () => {
       const { response } = await dialog.showMessageBox({
         type: 'warning', message: 'Delete everything that Binom has recorded?', buttons: ['Cancel', 'Delete everything'],
         defaultId: 0, cancelId: 0, detail: 'All days, tasks, corrections, recorded tasks, their pictures and SOPs go. Your settings stay. This cannot be undone.',
       })
       if (response !== 1) return false
-      recorder.restart()
-      if (tasks?.state()) { closeBar(); await tasks.stop() }
-      recordings.removeAll()
-      store.deleteEverything()
+      await withoutFollowing(async () => {
+        recorder.restart()
+        if (tasks?.state()) { closeBar(); await tasks.stop() }
+        recordings.removeAll()
+        store.deleteEverything()
+      })
       icons.clear()
       changed()
       return true
@@ -322,8 +374,16 @@ function run(): void {
     taskPause: async (isPaused) => tasks?.pause(isPaused),
     taskNote: async (text) => tasks?.note(text),
     taskStop: stopTask,
-    recordings: async () => recordings.list().filter(({ state: at }) => at !== 'recording'),
-    recording: async (id) => recordings.get(id),
+    recordings: async () => recordings.list().filter(({ state: at }) => at !== 'recording' && at !== 'seen'),
+    seen: async (day) => {
+      const from = Date.parse(`${day}T00:00:00Z`) - offset(now()) * MINUTE
+      return recordings.seen(from, from + DAY)
+    },
+    lookNow: async () => looker.now(),
+    recording: async (id) => {
+      const one = recordings.get(id)
+      return one && { ...one, times: recordings.family(id).length }
+    },
     picture: async (id, step) => {
       const jpeg = recordings.picture(id, step)
       return jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}`
@@ -368,7 +428,7 @@ function run(): void {
   app.on('second-instance', show)
   app.on('window-all-closed', () => undefined)
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { void tasks?.stop().catch(() => undefined); files.cancel(); llama.close(); recorder.close(); helper?.close(); store.close() })
+  app.on('will-quit', () => { void follower?.follow(false).catch(() => undefined); void tasks?.stop().catch(() => undefined); files.cancel(); llama.close(); recorder.close(); helper?.close(); store.close() })
 
   // The first start and Settings show at once what was allowed, also while nothing is recorded.
   let access = ''
@@ -384,6 +444,7 @@ function run(): void {
 
   tidy()
   setInterval(tidy, HOUR)
+  setInterval(() => void looker.run(), example ? SECOND : 15 * SECOND)
   if (!example) {
     setInterval(() => {
       if (settings.aiNames && isQuiet()) void ai.improve(today(), now()).then((found) => { if (found > 0) changed() })

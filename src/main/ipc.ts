@@ -27,7 +27,7 @@ export const CHECKS: Record<Method, Check[]> = {
   openPermission: [oneOf('titles', 'browser', 'pictures')], askBrowser: [text(200)], modelLoad: [], modelCancel: [], modelRemove: [], writeWords: [id], deleteLastHour: [],
   deleteEverything: [], exportSop: [text(1000)],
   taskStart: [(value) => typeof value === 'string' && value.length <= 120], taskPause: [isTrueFalse], taskNote: [text(500)], taskStop: [],
-  recordings: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
+  recordings: [], seen: [isDay], lookNow: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
   coverPicture: [id, id, isArea], setVaries: [id, id, isTrueFalse], writeSop: [id], saveSop: [id, isObject], removeRecording: [id],
   saveRecording: [id, oneOf('markdown', 'pdf')],
 }

@@ -27,7 +27,7 @@ class FakeWatcher implements Watcher {
     writeFileSync(path, 'picture')
     return Promise.resolve({ width: 10, height: 10, mark: null })
   }
-  stop(): void { this.isRunning = false }
+  stop(): Promise<void> { this.isRunning = false; return Promise.resolve() }
 }
 
 let folder: string
