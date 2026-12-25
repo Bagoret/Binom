@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUp, FileDown, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, FileDown, Play, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { RecordingView } from '../../../core/api'
 import type { Sop, SopStep } from '../../../core/sop-doc'
@@ -7,6 +7,7 @@ import { plural } from '../format'
 import { Dialog } from '../parts'
 import { AskAi } from '../LocalAi'
 import { Shot } from '../Shot'
+import { LastRun, StartReplay } from '../Replay'
 
 /** A text that can be changed in place. It is saved when the user leaves it. */
 function Text({ value, label, placeholder, isLong = false, className, onSave }: {
@@ -27,7 +28,7 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
   const [sop, setSop] = useState(saved)
   const [words, setWords] = useState(saved.wordsFrom)
   if (words !== saved.wordsFrom) { setWords(saved.wordsFrom); setSop(saved) } // the AI has added its words
-  const [asks, setAsks] = useState<'approved' | 'delete' | null>(null)
+  const [asks, setAsks] = useState<'approved' | 'delete' | 'replay' | null>(null)
   const pictures = new Map(view.steps.map((step) => [step.id, step.picture]))
   const hasPictures = view.steps.some(({ picture }) => picture)
   const save = (news: Partial<Sop>): void => {
@@ -53,6 +54,7 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
         <div className="head-tools">
           <button className="quiet-button" onClick={() => exportAs('markdown')}><FileDown size={15} aria-hidden />Markdown</button>
           <button className="quiet-button" onClick={() => exportAs('pdf')}><FileDown size={15} aria-hidden />PDF</button>
+          {sop.isApproved && state.platform === 'darwin' && <button className="main-button" onClick={() => setAsks('replay')}><Play size={14} aria-hidden />Let Binom do it</button>}
           {sop.isApproved
             ? <button className="quiet-button" onClick={() => save({ isApproved: false })}>Back to draft</button>
             : <button className="main-button" onClick={() => { save({ isApproved: true }); if (hasPictures) setAsks('approved') }}>Approve</button>}
@@ -67,6 +69,7 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
       {sop.question && (
         <div className="question"><b>A question from the local AI</b><p>{sop.question}</p><button className="quiet-button" onClick={() => save({ question: null })}>Done</button></div>
       )}
+      <LastRun id={view.id} />
       <section aria-labelledby="sop-before"><h2 id="sop-before">Before you start</h2>
         <Text label="Before you start" isLong value={sop.before.join('\n')} placeholder="Apps, sites and sign-ins that are needed" onSave={(text) => save({ before: text.split('\n').map((one) => one.trim()).filter(Boolean) })} /></section>
       <section aria-labelledby="sop-steps"><h2 id="sop-steps">Steps</h2>
@@ -105,6 +108,7 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
       <section aria-labelledby="sop-result"><h2 id="sop-result">Result</h2>
         <Text label="Result" placeholder="What is there at the end?" value={sop.result} onSave={(result) => save({ result })} /></section>
       <div><button className="danger-button" onClick={() => setAsks('delete')}>Delete this SOP</button></div>
+      {asks === 'replay' && <StartReplay view={view} sop={sop} onClose={() => setAsks(null)} />}
       {asks === 'approved' && (
         <Dialog title="Keep the pictures?" onClose={() => setAsks(null)}>
           <p>The SOP is approved. Its pictures show your windows. You can keep them for the SOP, or delete them now. That cannot be undone.</p>

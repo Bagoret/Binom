@@ -320,3 +320,12 @@ progress::-webkit-progress-value { background: var(--meter); }
 .told dt { color: var(--soft); } .told dd { margin: 0; }
 .told .ai { margin-right: 8px; }
 .quiet-button.danger { color: var(--danger); justify-self: start; }
+
+/* Repeating an SOP */
+.panel-frame { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; height: 100%; box-sizing: border-box; padding: 14px 18px; background: var(--back); -webkit-app-region: drag; }
+.panel-frame button { -webkit-app-region: no-drag; }
+.panel-text { overflow: auto; min-height: 0; }
+.panel-tools { display: flex; gap: 8px; align-items: center; } .panel-tools span:empty { flex: 1; }
+.panel-frame kbd { font: inherit; font-size: 12px; opacity: .8; }
+.last-run ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.last-run li { display: grid; grid-template-columns: 56px 1fr; gap: 8px; }

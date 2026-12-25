@@ -55,3 +55,12 @@ Save or Send, or when site and goal change. `Looker` asks the local AI one quest
 - The cuts are rules, not understanding. Work that jumps between two apps can become two tasks, or two tasks can become one.
 - The AI sees at most 5 pictures of a task. Its goal is a guess from names and pictures, and is shown as "Probably for".
 - `alike.ts` finds the same task again by its steps and element names, so a page that renames its buttons counts as a new task.
+
+## Repeating an SOP
+
+`Replayer` goes through the recorded facts of an approved SOP, not through its text, so an edited sentence never changes what is pressed. `native/hands.m` has two actions,
+press and write, and no way to click at a point. It looks twice, 0.4 s apart, because a page that just changed can still tell its old names for a moment.
+
+- Which buttons are risky is judged by their names in English, German and French. A button named "Go" that sends something is not recognised. The click on each step is the real safeguard.
+- After a step, the result is checked only if another page came up when the task was recorded, or if a text was written.
+- The local AI has no part in this. It neither chooses steps nor finds elements.

@@ -15,6 +15,7 @@ The pictures show made-up data.
 - **Tasks** and **Apps**: time for a day or a week.
 - **Repeated work**: what came back at least 3 times, with the usual steps. Saves a draft of an SOP (a written work instruction) as Markdown.
 - **SOPs**: press **Record a task**, do it once, press Stop. You check the steps and pictures, then get a written SOP that you can edit, approve and save as Markdown with pictures, PDF, and JSON for a later agent. macOS only for now.
+- **Let Binom do it** (approved SOPs, macOS only): Binom repeats the steps and asks before each one. It finds a button or field by its exact name on the recorded page and presses it through Accessibility, never at a position. If the name is missing or there twice, or another page is open, it does nothing and hands the step to you. So it does with passwords, keys, lists, unnamed elements, and names that sound like saving, sending, buying, deleting, allowing or signing. Stop is always visible, also as Ctrl+Option+S.
 - An icon in the menu bar shows whether it records, with Pause and Pause for 1 hour.
 
 ## Privacy
@@ -25,6 +26,7 @@ The pictures show made-up data.
 - The pictures show whatever the window shows, so they can hold data of your clients. They stay on your computer.
 - Pictures of tasks that Binom noticed go after 7 days (or 1, or 30) and take at most 2 GB. Pictures of an SOP or a task you recorded yourself stay until you delete them.
 - You see all pictures before the SOP is written, and can delete them or cover parts for good.
+- When Binom repeats an SOP, a log on your computer keeps which step was done by whom. The texts you gave for the fields are not kept.
 - Private windows, password managers and what you exclude count as hidden time only.
 - Pauses after 3 minutes without input, and when the computer is locked or sleeps.
 - Stored in one file that only you can read. Kept for 90 days, or 30, or forever. You can delete the last hour or everything.

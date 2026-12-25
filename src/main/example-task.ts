@@ -2,6 +2,8 @@
 import { BrowserWindow } from 'electron'
 import { writeFileSync } from 'node:fs'
 import type { TaskEvent } from '../core/steps'
+import type { Sample } from '../core/types'
+import type { Done, Hands, Target } from './replayer'
 import type { Shot, Watcher } from './watcher'
 
 const part = (head: string, body: string): string => `<!doctype html><meta charset="utf-8"><style>
@@ -93,4 +95,23 @@ export class ExampleWatcher implements Watcher {
     void this.queue.then(() => window?.destroy())
     return Promise.resolve()
   }
+}
+
+/** The made-up shop, for repeating its SOP without any permission. */
+export class ExampleHands implements Hands {
+  private title = 'Orders'
+  /** what stands in the fields, for tests */
+  readonly written: string[] = []
+
+  front(): Sample {
+    return { app: 'Google Chrome', appId: 'com.google.Chrome', title: this.title, address: null, site: 'shop.example', hidden: false }
+  }
+  start(): Promise<void> { this.title = 'Orders'; return Promise.resolve() }
+  press({ name }: Target): Promise<Done> {
+    if (name === 'New order') this.title = 'New order'
+    return Promise.resolve({ ok: true })
+  }
+  write(_target: Target, text: string): Promise<Done> { this.written.push(text); return Promise.resolve({ ok: true }) }
+  touches(): Promise<number> { return Promise.resolve(0) }
+  stop(): Promise<void> { return Promise.resolve() }
 }

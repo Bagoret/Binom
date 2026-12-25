@@ -18,6 +18,9 @@ const isArea: Check = (value) => {
 }
 const isObject: Check = (value) => typeof value === 'object' && value !== null
 
+const isTexts: Check = (value) => isObject(value) && !Array.isArray(value) && Object.entries(value as object).length <= 60 &&
+  Object.entries(value as object).every(([key, one]) => id(Number(key)) && typeof one === 'string' && one.length <= 2000)
+
 /** What each call may carry. A call with anything else is refused. */
 export const CHECKS: Record<Method, Check[]> = {
   state: [], day: [isDay], block: [id, isDay], range: [isDay, isDay], repeats: [], icon: [text(300)],
@@ -27,6 +30,7 @@ export const CHECKS: Record<Method, Check[]> = {
   openPermission: [oneOf('titles', 'browser', 'pictures')], askBrowser: [text(200)], modelLoad: [], modelCancel: [], modelRemove: [], writeWords: [id], deleteLastHour: [],
   deleteEverything: [], exportSop: [text(1000)],
   taskStart: [(value) => typeof value === 'string' && value.length <= 120], taskPause: [isTrueFalse], taskNote: [text(500)], taskStop: [],
+  replayStart: [id, isTexts], replayDo: [], replayDid: [], replayStop: [], replayLog: [id],
   recordings: [], seen: [isDay], lookNow: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
   coverPicture: [id, id, isArea], setVaries: [id, id, isTrueFalse], writeSop: [id], saveSop: [id, isObject], removeRecording: [id],
   saveRecording: [id, oneOf('markdown', 'pdf')],

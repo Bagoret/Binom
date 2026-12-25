@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { handOver, movesOf, wrongPlace } from '../../src/core/replay'
 import { buildSop } from '../../src/core/sop-doc'
 import type { Step } from '../../src/core/steps'
 import type { Sample } from '../../src/core/types'
+import { ReplayLog } from '../../src/main/replay-log'
 import { MOVE_LIMIT, Replayer, type Done, type Hands, type LogLine, type Target } from '../../src/main/replayer'
 
 const step = (id: number, name: string | null, more: Partial<Step> = {}): Step => ({
@@ -128,6 +132,17 @@ describe('repeating an SOP', () => {
     expect(hands.did).toHaveLength(1)
     expect(hands.isRunning).toBe(false)
   })
+  it('is busy until the helper has let go of the other apps', async () => {
+    await start()
+    let letGo!: () => void
+    hands.stop = () => new Promise((resolve) => { letGo = resolve })
+    one.stop()
+    expect([one.isRunning, one.isBusy]).toEqual([false, true])
+    await expect(start()).rejects.toThrow('Another SOP')
+    letGo()
+    await new Promise((resolve) => { setTimeout(resolve, 1) })
+    expect(one.isBusy).toBe(false)
+  })
   it('stops when the helper ends', async () => {
     await start()
     hands.onEnd('The helper ended.')
@@ -139,4 +154,21 @@ describe('repeating an SOP', () => {
     await start()
     await expect(start()).rejects.toThrow('Another SOP')
   })
+})
+
+it('keeps a log that only the user can read, and deletes it with its SOP', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'binom-'))
+  const file = new ReplayLog(join(folder, 'replays.jsonl'))
+  const line = (id: number, run: number, at = run) => ({ id, run, at, step: 1, text: 'Click', by: 'binom' as const, result: 'done' })
+  expect(file.last(1)).toEqual([])
+  for (const one of [line(1, 10), line(1, 20), line(1, 20, 21), line(2, 30)]) file.add(one)
+  expect(statSync(join(folder, 'replays.jsonl')).mode & 0o777).toBe(0o600)
+  expect(file.last(1)).toHaveLength(2)
+  file.deleteBefore(21)
+  expect(file.last(1)).toHaveLength(1)
+  file.deleteOf(1)
+  expect([file.last(1), file.last(2)].map(({ length }) => length)).toEqual([0, 1])
+  file.clear()
+  expect(file.last(2)).toEqual([])
+  rmSync(folder, { recursive: true })
 })

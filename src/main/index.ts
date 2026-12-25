@@ -14,9 +14,13 @@ import { DAY, dayOf, HOUR, MINUTE, offsetAt, SECOND } from '../core/time'
 import { MAX_GAP } from '../core/tracker'
 import { AiNames } from './ai'
 import { EXAMPLE_NOW, EXAMPLE_TODAY, ExampleProbe, fillExample } from './example'
-import { EXAMPLE_END, EXAMPLE_WORK, ExampleWatcher } from './example-task'
+import { EXAMPLE_END, EXAMPLE_WORK, ExampleHands, ExampleWatcher } from './example-task'
 import { coverPicture, markedPicture, saveRecording } from './export'
+import { movesOf } from '../core/replay'
 import { Follower } from './follower'
+import { MacHands } from './hands'
+import { Replayer } from './replayer'
+import { ReplayLog } from './replay-log'
 import { serve } from './ipc'
 import { Journal } from './journal'
 import { MacProbe, OtherProbe, type Probe } from './probe'
@@ -122,10 +126,25 @@ function run(): void {
       return hidden ? null : { app: name, site, title }
     },
   }) : null
+  // Repeats an approved SOP, one confirmed step at a time.
+  const replayLog = new ReplayLog(join(folder, 'replays.jsonl'))
+  const exampleHands = new ExampleHands()
+  let run = 0
+  let panel: BrowserWindow | null = null
+  const replayer = new Replayer({
+    hands: example ? exampleHands : new MacHands(program('hands')), now, changed: () => changed(),
+    front: async () => {
+      if (example) return exampleHands.front()
+      const { window: front } = await probe.read()
+      return front && toSample(front, settings)
+    },
+    log: (line) => replayLog.add({ id: replayer.state()!.id, run, ...line }),
+    wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms) }),
+  })
   /** Looks at normal work only if the user wants it, while the daily log runs, and never beside a recorded task. */
   const follow = (): void => {
     const isAway = recorder.away === 'locked' || recorder.away === 'asleep'
-    void follower?.follow(settings.understand && recorder.status === 'on' && !isAway && permissionForTitles() === 'granted' && !isHeld && !tasks?.state())
+    void follower?.follow(settings.understand && recorder.status === 'on' && !isAway && permissionForTitles() === 'granted' && !isHeld && !tasks?.state() && !replayer.isBusy)
     follower?.tick(recorder.current)
   }
   /** Closes the task at hand first, and holds the next one back. */
@@ -158,6 +177,7 @@ function run(): void {
       browsers: recorder.browsers,
       pictures: !isMac ? 'not needed' : example || pictures ? 'granted' : 'missing',
       tasks: tasks && { running: tasks.state(), problem: tasks.problem, stopKeys: isMac ? '⌃⌥S' : 'Ctrl+Alt+S' },
+      replay: replayer.state(), replayed: run,
       follow: follower && { isLooking: follower.isLooking, steps: follower.steps, waiting: recordings.waiting().length, isWorking: looker.isWorking, problem: follower.problem },
       model: canRunAi ? { ...files.state(), working: writer.working, failed: writer.failed } : null,
       welcomed: store.setting('welcomed') === true, settings,
@@ -177,7 +197,7 @@ function run(): void {
   function changed(): void {
     follow()
     tray.update()
-    for (const one of [window, bar]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('binom:changed')
+    for (const one of [window, bar, panel]) if (one && !one.isDestroyed() && one.isVisible()) one.webContents.send('binom:changed')
     if (bar && !tasks?.state()) { // it ended by itself
       closeBar()
       show()
@@ -186,20 +206,39 @@ function run(): void {
 
   // A small bar that stays on top while a task is recorded.
 
-  function openBar(): void {
+  function openSmall(page: string, title: string, width: number, height: number): BrowserWindow {
     const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    const [width, height] = [470, 60]
-    bar = new BrowserWindow({
+    const small = new BrowserWindow({
       width, height, x: Math.round(workArea.x + (workArea.width - width) / 2), y: workArea.y + workArea.height - height - 16,
-      show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title: 'Recording a task',
+      show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, title,
       // A panel takes clicks without bringing Binom to the front.
       ...(isMac ? { type: 'panel' } : {}), backgroundColor: nativeTheme.shouldUseDarkColors ? '#262629' : '#ffffff', webPreferences,
     })
-    bar.setAlwaysOnTop(true, 'floating')
-    bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
-    keepInside(bar)
-    bar.once('ready-to-show', () => bar?.showInactive())
-    void bar.loadURL(`${PAGE}#bar`)
+    small.setAlwaysOnTop(true, 'floating')
+    small.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+    keepInside(small)
+    small.once('ready-to-show', () => { if (!small.isDestroyed()) small.showInactive() })
+    void small.loadURL(`${PAGE}#${page}`)
+    return small
+  }
+  function openBar(): void {
+    bar = openSmall('bar', 'Recording a task', 470, 60)
+  }
+  async function startReplay(id: number, values: Record<number, string>): Promise<void> {
+    const one = recordings.get(id)
+    if (!isMac || !one?.sop?.isApproved || tasks?.state() || replayer.isBusy || isHeld) throw new Error('Refused: this SOP cannot run now')
+    const { sop } = one
+    closePanel()
+    run = now()
+    await withoutFollowing(() => replayer.start(id, sop.title, movesOf(sop, one, values), values))
+    globalShortcut.register(STOP_KEYS, () => replayer.stop())
+    panel = openSmall('replay', 'Repeating an SOP', 520, 190)
+    window?.hide()
+  }
+  function closePanel(): void {
+    if (panel) globalShortcut.unregister(STOP_KEYS)
+    panel?.destroy()
+    panel = null
   }
   function closeBar(): void {
     globalShortcut.unregister(STOP_KEYS)
@@ -207,7 +246,7 @@ function run(): void {
     bar = null
   }
   async function startTask(name: string): Promise<void> {
-    if (!tasks || tasks.state() || isHeld) return
+    if (!tasks || tasks.state() || isHeld || replayer.isBusy) return
     if (helper && !example) pictures = await helper.mayTakePictures()
     await withoutFollowing(() => tasks.start(name))
     globalShortcut.register(STOP_KEYS, () => { void stopTask() })
@@ -277,6 +316,7 @@ function run(): void {
     if (settings.keepDays > 0) {
       const oldest = oldestKept(now(), settings.keepDays)
       store.deleteBefore(dayOf(oldest, offset(oldest)))
+      replayLog.deleteBefore(oldest)
     }
     recordings.tidy(settings.keepDays > 0 ? oldestKept(now(), settings.keepDays) : 0, now() - settings.keepPictures * DAY, PICTURE_LIMIT)
   }
@@ -353,6 +393,9 @@ function run(): void {
       await withoutFollowing(async () => {
         recorder.restart()
         if (tasks?.state()) { closeBar(); await tasks.stop() }
+        replayer.close()
+        closePanel()
+        replayLog.clear()
         recordings.removeAll()
         store.deleteEverything()
       })
@@ -374,6 +417,17 @@ function run(): void {
     taskPause: async (isPaused) => tasks?.pause(isPaused),
     taskNote: async (text) => tasks?.note(text),
     taskStop: stopTask,
+    replayStart: startReplay,
+    replayDo: () => replayer.doIt(),
+    replayDid: async () => replayer.did(),
+    // While it runs this stops it, afterwards it closes the panel.
+    replayStop: async () => {
+      if (replayer.isRunning) return replayer.stop()
+      replayer.close()
+      closePanel()
+      show()
+    },
+    replayLog: async (id) => replayLog.last(id),
     recordings: async () => recordings.list().filter(({ state: at }) => at !== 'recording' && at !== 'seen'),
     seen: async (day) => {
       const from = Date.parse(`${day}T00:00:00Z`) - offset(now()) * MINUTE
@@ -402,7 +456,7 @@ function run(): void {
     modelCancel: async () => files.cancel(),
     modelRemove: async () => { llama.stop(); files.remove() },
     saveSop: async (id, sop) => { if (!recordings.saveSop(id, sop)) throw new Error('Refused: this is no SOP of that recording') },
-    removeRecording: async (id) => { recordings.remove(id) },
+    removeRecording: async (id) => { recordings.remove(id); replayLog.deleteOf(id) },
     saveRecording: (id, kind) => saveRecording(recordings, id, kind),
   }
   serve(api, (event) => event.senderFrame !== null && event.senderFrame.url.split('#')[0]!.startsWith(PAGE.split('#')[0]!))
@@ -428,7 +482,7 @@ function run(): void {
   app.on('second-instance', show)
   app.on('window-all-closed', () => undefined)
   app.on('before-quit', () => { quitting = true })
-  app.on('will-quit', () => { void follower?.follow(false).catch(() => undefined); void tasks?.stop().catch(() => undefined); files.cancel(); llama.close(); recorder.close(); helper?.close(); store.close() })
+  app.on('will-quit', () => { replayer.stop('Binom was closed.'); void follower?.follow(false).catch(() => undefined); void tasks?.stop().catch(() => undefined); files.cancel(); llama.close(); recorder.close(); helper?.close(); store.close() })
 
   // The first start and Settings show at once what was allowed, also while nothing is recorded.
   let access = ''

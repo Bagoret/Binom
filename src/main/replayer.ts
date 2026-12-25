@@ -1,3 +1,4 @@
+import type { ReplayLine, ReplayState } from '../core/api'
 import { isExpected, wrongPlace, type Move } from '../core/replay'
 import type { Sample } from '../core/types'
 
@@ -16,10 +17,8 @@ export interface Hands {
   stop(): Promise<void>
 }
 
-/** ask: may I? doing. yours: the user has to do it. done, stopped: over. */
-export type Phase = 'ask' | 'doing' | 'yours' | 'done' | 'stopped'
-export interface ReplayState { id: number; title: string; at: number; of: number; text: string; phase: Phase; message: string | null; mayTry: boolean }
-export interface LogLine { at: number; step: number; text: string; by: 'binom' | 'user' | null; result: string }
+type Phase = ReplayState['phase']
+export type LogLine = Omit<ReplayLine, 'id' | 'run'>
 
 export interface ReplayerDeps {
   hands: Hands
@@ -41,7 +40,14 @@ const WHY: Record<Exclude<Done, { ok: true }>['why'], string> = {
 export class Replayer {
   private run: { id: number; title: string; moves: Move[]; values: Record<number, string>; at: number; phase: Phase; message: string | null; tries: number } | null = null
 
+  /** The helper is still putting back what it changed. Nothing else may read pages until then. */
+  private isLettingGo = false
+
   constructor(private readonly deps: ReplayerDeps) {}
+
+  get isBusy(): boolean {
+    return this.isRunning || this.isLettingGo
+  }
 
   state(): ReplayState | null {
     const { run } = this
@@ -51,7 +57,7 @@ export class Replayer {
   }
 
   async start(id: number, title: string, moves: Move[], values: Record<number, string>): Promise<void> {
-    if (this.isRunning) throw new Error('Another SOP is running.')
+    if (this.isBusy) throw new Error('Another SOP is running.')
     if (moves.length === 0) throw new Error('This SOP has no steps.')
     if (moves.length > MOVE_LIMIT) throw new Error(`This SOP has more than ${MOVE_LIMIT} steps.`)
     await this.deps.hands.start((reason) => this.stop(reason))
@@ -152,7 +158,8 @@ export class Replayer {
   private end(phase: 'done' | 'stopped', message: string | null): void {
     this.run!.phase = phase
     this.run!.message = message
-    void this.deps.hands.stop()
+    this.isLettingGo = true
+    void this.deps.hands.stop().catch(() => undefined).then(() => { this.isLettingGo = false; this.deps.changed() })
     this.deps.changed()
   }
 

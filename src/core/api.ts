@@ -35,6 +35,11 @@ export interface SeenRow extends RecordingRow { did: string; from: string | null
 /** the task that is being recorded */
 export interface TaskState { id: number; name: string; steps: number; isPaused: boolean; elapsed: number }
 
+/** An SOP that is being repeated. ask: may I? yours: the user has to do this step. */
+export interface ReplayState { id: number; title: string; at: number; of: number; text: string; phase: 'ask' | 'doing' | 'yours' | 'done' | 'stopped'; message: string | null; mayTry: boolean }
+/** `run`: when that run started. `by`: null if nothing was done */
+export interface ReplayLine { id: number; run: number; at: number; step: number; text: string; by: 'binom' | 'user' | null; result: string }
+
 export interface Settings {
   excludedApps: string[]
   excludedSites: string[]
@@ -67,6 +72,9 @@ export interface AppState {
   pictures: Permission
   /** null if this system cannot record tasks */
   tasks: { running: TaskState | null; problem: string | null; stopKeys: string } | null
+  replay: ReplayState | null
+  /** when the last one started, 0 if none did */
+  replayed: number
   /** the look at normal work. null if this system cannot do it */
   follow: { isLooking: boolean; steps: number; waiting: number; isWorking: boolean; problem: string | null } | null
   /** null if this computer cannot run the local AI */
@@ -127,6 +135,13 @@ export interface Api {
   taskPause(isPaused: boolean): Promise<void>
   taskNote(text: string): Promise<void>
   taskStop(): Promise<void>
+  /** repeats an approved SOP. `values`: the texts for its fields, by step */
+  replayStart(id: number, values: Record<number, string>): Promise<void>
+  replayDo(): Promise<void>
+  replayDid(): Promise<void>
+  replayStop(): Promise<void>
+  /** the last run */
+  replayLog(id: number): Promise<ReplayLine[]>
   recordings(): Promise<RecordingRow[]>
   /** the tasks that Binom noticed on a day */
   seen(day: string): Promise<SeenRow[]>
