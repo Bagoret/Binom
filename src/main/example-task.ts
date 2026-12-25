@@ -40,7 +40,8 @@ export class ExampleWatcher implements Watcher {
         at: Date.now(), element: null, secureFocus: false, ...event,
         window: { app: 'Google Chrome', appId: 'com.google.Chrome', path: '', title, url: SITE + path, browser: true, privateWindow: false },
       }, i)
-      if (++i < SCENES.length) this.timer = setTimeout(next, 450)
+      // Loading a page for each picture is slow, so nobody clicks on before it is there.
+      if (++i < SCENES.length) void this.queue.then(() => { if (this.window) this.timer = setTimeout(next, 450) })
     }
     this.timer = setTimeout(next, 300)
     return Promise.resolve()
