@@ -3,7 +3,7 @@
 **Goal.** Show a person which work comes back again and again, with evidence, so that they can write it down or automate it.
 
 **Titles through Accessibility, not Screen Recording.** On a Mac both can give window titles. Screen Recording would let
-the app take pictures, which it promises never to do. So a small Objective-C helper reads the title through Accessibility.
+the app take pictures, which the daily log promises never to do. It is asked for only when the user records a task and wants pictures. So a small Objective-C helper reads the title through Accessibility.
 
 **Pages in two ways.** With Accessibility alone, the front window of Chrome, Brave and Comet tells its title and address
 (`AXTitle`, `AXDocument`). In all languages a private window has a title that ends with a bracket, checked in the language
@@ -24,6 +24,10 @@ analysis cannot undo them.
 **Stored as it happens.** Every 2 seconds the running session gets its new end. A crash loses at most one step. Each session
 keeps its own local day and time zone, so travel and midnight do not move old work.
 
+**Recorded tasks are facts first.** `native/task-watcher` runs only during a recording. It says which element was clicked and that a
+field got text, never which text. `core/steps.ts` turns that into steps, `core/sop-doc.ts` into an SOP, both without any model.
+Covering a part of a picture paints it over in the file; a blur could be worked back.
+
 **No network.** The window may load only its own files: a strict content policy, and every other request is cancelled. The
 main process talks to nobody except Ollama on `127.0.0.1`, if turned on.
 
@@ -33,6 +37,8 @@ and a written name always stands next to them.
 ## Known limits
 
 - Work inside one app without a changing title looks like one task.
-- The SOP draft knows apps and pages, not clicks.
+- The SOP draft under Repeated work knows apps and pages, not clicks. Record the task to get those.
+- Task recording was tested on made-up pages inside the app's own test window. Other apps and a real Chrome still need a test with permissions on.
+- Recorded pictures show whatever the window shows. The review is the safeguard, not a filter.
 - The Mac app is signed for the computer it was built on only. After a new build macOS
   refuses the old permission entry: remove it with the minus button and add the app again.

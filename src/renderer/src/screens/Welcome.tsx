@@ -4,7 +4,7 @@ import { Access } from '../Access'
 import { api, useShared } from '../api'
 
 const RECORDED = ['The app you use and the title of its window', 'In browsers, the address of the page without its private parts', 'When you started and stopped']
-const NEVER = ['What you type or copy', 'Pictures of your screen', 'The content of pages and documents', 'Private windows and password managers']
+const NEVER = ['What you type or copy', 'Pictures of your screen, unless you press "Record a task"', 'The content of pages and documents', 'Private windows and password managers']
 
 export function Welcome() {
   const { state, act } = useShared()

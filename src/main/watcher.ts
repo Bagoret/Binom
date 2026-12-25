@@ -18,7 +18,8 @@ type Line = { ready: true } | { error: string } | { shot: number; picture: Shot 
   (Omit<TaskEvent, 'at'> & { event: number; seen: { title: string; url: string } | null })
 
 const START_LIMIT = 5000
-const SHOT_LIMIT = 4000
+/** the longest that one picture may take, in milliseconds */
+export const SHOT_LIMIT = 4000
 
 /** The helper of native/task-watcher.m. It runs only while a task is recorded. */
 export class MacWatcher implements Watcher {

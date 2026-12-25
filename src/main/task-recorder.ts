@@ -5,7 +5,7 @@ import type { Exclusions } from '../core/privacy'
 import type { Recording } from '../core/sop-doc'
 import { addEvent, type Step, type TaskEvent } from '../core/steps'
 import type { Recordings } from './recordings'
-import type { Watcher } from './watcher'
+import { SHOT_LIMIT, type Watcher } from './watcher'
 
 export interface TaskRecorderDeps {
   recordings: Recordings
@@ -18,8 +18,8 @@ export interface TaskRecorderDeps {
   changed(): void
 }
 
-/** How long Stop waits for the last picture, in milliseconds. */
-const LAST_PICTURE = 2500
+/** How long Stop waits for the last picture, in milliseconds. Longer than a picture may take (SHOT_LIMIT), or it would be lost. */
+const LAST_PICTURE = SHOT_LIMIT + 500
 
 /** Records one task, step by step, until the user stops it. */
 export class TaskRecorder {

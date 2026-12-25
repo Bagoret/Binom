@@ -13,15 +13,19 @@ The pictures show made-up data.
 - **Today**: your day as a timeline and a list of tasks. Rename, merge or split them, and it remembers.
 - **Tasks** and **Apps**: time for a day or a week.
 - **Repeated work**: what came back at least 3 times, with the usual steps. Saves a draft of an SOP (a written work instruction) as Markdown.
+- **SOPs**: press **Record a task**, do it once, press Stop. You check the steps and pictures, then get a written SOP that you can edit, approve and save as Markdown with pictures, PDF, and JSON for a later agent. macOS only for now.
 - An icon in the menu bar shows whether it records, with Pause and Pause for 1 hour.
 
 ## Privacy
 
 - Recorded: app, window title, page address without user info, query and fragment, start and end.
-- Never recorded: typing, clipboard, screenshots, page content.
+- Never recorded: what you type or copy, and page content.
+- Only while you record a task: the name of each button or field you click, that a field got text (never the text), and one picture of the window you click in. No picture of private windows, password managers, password fields or what you exclude.
+- You see all pictures before the SOP is written, and can delete them or cover parts for good. They stay on your computer until you delete them.
 - Private windows, password managers and what you exclude count as hidden time only.
 - Pauses after 3 minutes without input, and when the computer is locked or sleeps.
 - Stored in one file that only you can read. Kept for 90 days, or 30, or forever. You can delete the last hour or everything.
+- When a new version changes the data file, it keeps a copy of the old one for 14 days. "Delete" removes that too.
 - No account, no telemetry, no requests to the internet. Names from a local AI (Ollama) are optional and off by default.
 
 ## Run it
@@ -48,7 +52,8 @@ Needs Node 22.12 or newer, and on a Mac Apple's Command Line Tools.
 
 **Only macOS has been tried so far.** The code for Windows and Linux is there and still needs a first real test. Linux with Wayland is not supported.
 
-On a Mac, turn on Worktrace under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded.
+On a Mac, turn on Worktrace under System Settings, Privacy & Security, Accessibility. Without it, only app names are recorded, and tasks cannot be recorded.
+Pictures in SOPs also need Screen Recording. Without it you get the steps as text.
 After a new build macOS can forget this. Then remove Worktrace from that list and add it again.
 
 More in [docs/design.md](docs/design.md). No licence has been chosen yet.

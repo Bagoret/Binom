@@ -104,6 +104,17 @@ describe('recording a task', () => {
     await settle()
     expect(files(id)).toEqual([])
   })
+  it('keeps the first picture of a step when a second one fails', async () => {
+    const id = await recorder.start('')
+    const field = { role: 'AXTextField', name: 'Customer', secure: false }
+    watcher.send(click('', { element: field }), 1)
+    await settle()
+    watcher.shoot = () => Promise.resolve(null)
+    watcher.send(click('', { what: 'typing', element: field }), 2)
+    await settle()
+    expect(recordings.get(id)!.steps).toMatchObject([{ kind: 'type', picture: { file: '1.jpg' } }])
+    expect(files(id)).toEqual(['1.jpg'])
+  })
   it('waits for the last picture when stopped right after a click', async () => {
     const id = await recorder.start('')
     let done!: () => void

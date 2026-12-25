@@ -61,7 +61,12 @@ export class ExampleWatcher implements Watcher {
     await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
     const mark = (await window.webContents.executeJavaScript(`(() => { const box = document.querySelector('${target}').getBoundingClientRect()
       return { x: box.x / innerWidth, y: box.y / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight } })()`)) as Shot['mark']
-    const image = await window.webContents.capturePage()
+    let image = await window.webContents.capturePage()
+    // A hidden window can be asked before it has drawn anything.
+    for (let i = 0; image.isEmpty() && i < 20; i++) {
+      await new Promise((resolve) => { setTimeout(resolve, 50) })
+      image = await window.webContents.capturePage()
+    }
     if (image.isEmpty()) return null
     writeFileSync(path, image.toJPEG(80), { mode: 0o600 })
     return { ...image.getSize(), mark }
