@@ -3,6 +3,9 @@
 A desktop app that notes which apps and pages you use, works out your tasks, and shows the work that
 comes back again and again. Everything stays on your computer. (It was called Worktrace before.)
 
+**Early version.** It has been tried on one Mac only (M1, 16 GB). The names of drop-down menus were tested on made-up pages, not yet on real websites.
+It records your work, so read [Privacy](#privacy) first: titles and pictures can hold private data of you and of others.
+
 ![Today, with example data](docs/pictures/today.png)
 ![Repeated work, with example data](docs/pictures/repeats.png)
 
@@ -79,4 +82,9 @@ macOS ties permissions to the signature of an app. `npm run package` therefore s
 
 The certificate is good for your own Mac only. Never put its key into the repository.
 
-More in [docs/design.md](docs/design.md). No licence has been chosen yet.
+## Licence
+
+No licence has been chosen yet. You can read the code here, but there is no permission yet to reuse it.
+Parts by others keep their own licences: see [docs/third-party.md](docs/third-party.md).
+
+More about how it works in [docs/design.md](docs/design.md).

@@ -1,5 +1,6 @@
 // Ten made-up windows with one clicked element each, and what a person would say about it.
 // `name`: words that name the element. `why`: words that a right purpose has. Element names are never given to the model here.
+// The icon shapes follow Lucide (ISC and MIT, see docs/third-party.md).
 const icon = (path) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
 const I = {
   trash: icon('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/>'),

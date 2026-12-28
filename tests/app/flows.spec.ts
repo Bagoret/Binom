@@ -43,7 +43,7 @@ test('Today names each missing permission and its button works', async () => {
   await page.getByRole('button', { name: 'Go on without it' }).click()
   await page.getByRole('button', { name: 'Start recording' }).click()
   const hints = page.getByRole('list', { name: 'Not visible yet' })
-  // The missing titles must not hide the browser: that was the fault of 25 December.
+  // The missing titles must not hide the hint about the browser.
   await expect(hints.getByText('Window titles and websites: not visible yet')).toBeVisible()
   await expect(hints.getByText('Google Chrome: website not visible yet')).toBeVisible()
   await page.screenshot({ path: 'test-results/hints.png' })
