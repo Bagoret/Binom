@@ -46,8 +46,8 @@ and a written name always stands next to them.
 - Work inside one app without a changing title looks like one task.
 - The SOP draft under Repeated work knows apps and pages, not clicks. Record the task to get those.
 - Task recording was tested on made-up pages inside the app's own test window. Other apps and a real Chrome still need a test with permissions on.
-- Menus: `tests/menus` holds 29 made-up ones, `MENUS=all npx playwright test menus` runs them. In the single run with the 8 kept back, one of them got a wrong name without a mark: a German
-  multi-select without any markup was called by its ticked value. The pictures there come from the test window, not from the recorder itself.
+- Menus: `tests/menus` holds 35 made-up ones, `MENUS=all npx playwright test menus` runs them. Of the first 8 kept back, one got a wrong name (a ticked value taken for the name of the
+  list). That was fixed, and 6 new unseen ones then got none. The pictures there come from the test window, not from the recorder itself.
 - Recorded pictures show whatever the window shows. The review is the safeguard, not a filter.
 - The Mac app is signed for the computer it was built on only. After a new build macOS
   refuses the old permission entry: remove it with the minus button and add the app again.
