@@ -32,7 +32,7 @@ export const CHECKS: Record<Method, Check[]> = {
   taskStart: [(value) => typeof value === 'string' && value.length <= 120], taskPause: [isTrueFalse], taskNote: [text(500)], taskStop: [],
   replayStart: [id, isTexts], replayDo: [], replayDid: [], replayStop: [], replayLog: [id],
   recordings: [], seen: [isDay], lookNow: [], recording: [id], picture: [id, id], removeStep: [id, id], removePictures: [id, (value) => value === null || id(value)],
-  coverPicture: [id, id, isArea], setVaries: [id, id, isTrueFalse], writeSop: [id], saveSop: [id, isObject], removeRecording: [id],
+  coverPicture: [id, id, isArea], setVaries: [id, id, isTrueFalse], removeOptions: [id, id], writeSop: [id], saveSop: [id, isObject], removeRecording: [id],
   saveRecording: [id, oneOf('markdown', 'pdf')],
 }
 

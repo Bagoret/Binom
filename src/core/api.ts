@@ -153,6 +153,8 @@ export interface Api {
   /** null: all of them */
   removePictures(id: number, step: number | null): Promise<void>
   coverPicture(id: number, step: number, area: Area): Promise<void>
+  /** the options of a menu that were not chosen */
+  removeOptions(id: number, step: number): Promise<void>
   setVaries(id: number, step: number, varies: boolean): Promise<void>
   writeSop(id: number): Promise<void>
   saveSop(id: number, sop: Sop): Promise<void>

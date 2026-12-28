@@ -271,10 +271,22 @@ progress::-webkit-progress-value { background: var(--meter); }
 .step-side { display: grid; }
 .tick { display: flex; align-items: center; gap: 8px; }
 .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.shot { position: relative; width: 100%; max-width: 640px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--lift); }
+.shots { display: grid; gap: 12px; width: 100%; }
+.shot { position: relative; display: block; padding: 0; width: 100%; max-width: 960px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--lift); }
 .shot img { display: block; width: 100%; height: 100%; }
 .shot.covering { cursor: crosshair; touch-action: none; outline: 2px solid var(--meter); }
-.mark-frame { position: absolute; border: 3px solid var(--rec); border-radius: 6px; box-sizing: content-box; margin: -6px 0 0 -6px; padding: 3px; pointer-events: none; }
+.spot { position: absolute; box-shadow: 0 0 0 4000px rgb(0 0 0 / .28); margin: -4px 0 0 -4px; padding: 4px; box-sizing: content-box; border-radius: 4px; pointer-events: none; }
+.mark-frame { position: absolute; border: 3px solid var(--rec); border-radius: 5px; box-shadow: 0 0 0 1.5px #fff; box-sizing: content-box; margin: -5px 0 0 -5px; padding: 2px; pointer-events: none; }
+.mark-frame.other { border-width: 1.5px; margin: -3.5px 0 0 -3.5px; }
+.mark-number { position: absolute; pointer-events: none; }
+.mark-number b { position: absolute; right: calc(100% + 9px); top: 50%; translate: 0 -50%; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; border: 1.5px solid #fff; background: #1c1c1e; color: #fff; font: 700 12px/19px system-ui; text-align: center; }
+.mark-number.right b { right: auto; left: calc(100% + 9px); }
+.close-up > div { position: absolute; }
+.place { font-size: 12px; }
+.close-up .mark-number { display: none; }
+dialog.wide { width: fit-content; max-width: calc(100vw - 48px); }
+.shot.full { max-width: none; }
+dialog.wide:has(.full) { overflow: auto; }
 .cover-frame { position: absolute; background: rgb(0 0 0 / .55); pointer-events: none; }
 .check-this { display: flex; align-items: center; gap: 12px; padding-left: 12px; border-left: 3px solid var(--cat-research); }
 .question { display: grid; gap: 6px; justify-items: start; padding-left: 16px; border-left: 3px solid var(--meter); user-select: text; }

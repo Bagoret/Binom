@@ -36,7 +36,7 @@ test('from recording a task to a finished SOP on disk', async () => {
 
   // The review comes first
   await expect(page.getByRole('heading', { name: 'Check your recording' })).toBeVisible()
-  await expect(page.locator('.shot img')).toHaveCount(6)
+  await expect(page.locator('.shot img')).toHaveCount(7) // the menu also from close by
   await page.screenshot({ path: 'test-results/review.png' })
   const picture = page.locator('.shot').first()
   const before = await picture.locator('img').getAttribute('src')
@@ -49,7 +49,7 @@ test('from recording a task to a finished SOP on disk', async () => {
   await expect.poll(() => picture.locator('img').getAttribute('src')).not.toBe(before)
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Delete picture' }).nth(3).click()
-  await expect(page.locator('.shot')).toHaveCount(5)
+  await expect(page.locator('.shot')).toHaveCount(6)
 
   await page.getByRole('button', { name: 'Write the SOP' }).click()
   await expect(page.getByLabel('Title')).toHaveValue('Enter a shop order')
@@ -62,7 +62,7 @@ test('from recording a task to a finished SOP on disk', async () => {
   await page.getByLabel('Step 6', { exact: true }).fill('Click the printer to print the label.')
   await page.getByRole('button', { name: 'Checked' }).click()
   await page.getByRole('button', { name: 'Move step 3 down' }).click()
-  await expect(page.getByLabel('Step 4', { exact: true })).toHaveValue('Open the list "Product".')
+  await expect(page.getByLabel('Step 4', { exact: true })).toHaveValue('Change "Product" from "Beeswax candle" to "Tea light".')
   await page.getByRole('button', { name: 'Move step 4 up' }).click()
   await page.getByRole('button', { name: 'Approve' }).click()
   await page.getByRole('button', { name: 'Keep them' }).click()
@@ -77,7 +77,7 @@ test('from recording a task to a finished SOP on disk', async () => {
   await expect(page.getByText('Saved as order')).toBeVisible()
   const text = readFileSync(join(folder, 'order/sop.md'), 'utf8')
   for (const part of ['# Enter a shop order', 'Status: approved', 'So that the order gets packed today.', '1. In shop.example, click "New order".', 'The label printer must be on', '![Step 1](pictures/step-1.jpg)']) expect(text).toContain(part)
-  expect(readdirSync(join(folder, 'order/pictures'))).toHaveLength(5)
+  expect(readdirSync(join(folder, 'order/pictures'))).toHaveLength(6)
   const steps = (JSON.parse(readFileSync(join(folder, 'order/steps.json'), 'utf8')) as { steps: { element: { name: string } | null; position: unknown }[] }).steps
   expect(steps.map(({ element }) => element?.name ?? null)).toEqual(['New order', 'Customer name', 'Product', 'Gift wrap', 'Save order', null, null])
   expect(steps[0]!.position).toMatchObject({ x: expect.any(Number) as unknown })

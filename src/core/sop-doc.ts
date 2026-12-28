@@ -1,4 +1,5 @@
 import type { Seen } from './alike'
+import { isUnsure, menuAction, menuCheck } from './menu'
 import type { Step } from './steps'
 
 export interface Recording {
@@ -24,6 +25,8 @@ export interface SopStep {
   isUnclear: boolean
   /** its name as the model reads it in the picture. Always shown as a guess */
   guess: string | null
+  /** what to look at again in a menu step */
+  check?: string
   /** for text fields */
   varies: boolean | null
   /** purpose of the step, worded by the model or the user */
@@ -73,6 +76,7 @@ function action(step: Step): string {
     case 'note': return step.note ?? ''
     case 'hidden': return 'work in an app or site that was not recorded'
     case 'unclear': return 'work in this browser. Its pages were not recorded'
+    case 'pick': return step.menu ? menuAction(step.menu) : 'choose an option in the marked menu'
     case 'choose': return element?.name ? `choose "${element.name}" in the menu` : 'choose the marked item in the menu'
     case 'click': case 'double': case 'right': {
       const verb = kind === 'double' ? 'double-click' : kind === 'right' ? 'right-click' : 'click'
@@ -100,7 +104,8 @@ export function buildSop(recording: Recording): Sop {
     const isNew = isPlace && after && after.title && after.app === step.app && after.title !== step.title
     return {
       id: step.id, text: /[.!?]$/.test(text) ? text : `${text}.`, where: step.kind === 'hidden' ? '' : where, see: isNew ? after.title : null,
-      isUnclear: !!step.element && !step.element.name && ['click', 'double', 'right', 'choose', 'type'].includes(step.kind),
+      isUnclear: step.menu ? isUnsure(step.menu) : !!step.element && !step.element.name && ['click', 'double', 'right', 'choose', 'type'].includes(step.kind),
+      ...(step.menu && menuCheck(step.menu) ? { check: menuCheck(step.menu)! } : {}),
       guess: null, varies: step.kind === 'type' ? step.varies : null, why: '', group: null, note: '',
     }
   })
@@ -257,18 +262,23 @@ export function readSop(given: unknown, old: Sop): Sop | null {
 
 const NOTE_VARIES = 'This is different each time.'
 const plain = (text: string): string => text.replace(/([\\`*_{}[\]<>#|])/g, '\\$1')
-const guessOf = (step: SopStep): string => `Please check: this element has no name${step.guess ? `. It could be "${step.guess}"` : ''}.`
+/** Where a step takes place: app, site and page. */
+export const placeOf = ({ kind, app, site, title }: Step): string => (kind === 'note' || kind === 'hidden' ? '' : [app, site, title].filter(Boolean).join(' · '))
+
+export const guessOf = (step: SopStep): string => step.check ?? `Please check: this element has no name${step.guess ? `. It could be "${step.guess}".` : '. Write in the step what it is.'}`
 const details = (step: SopStep): string[] => [
   ...(step.why ? [step.why] : []), ...(step.varies ? [NOTE_VARIES] : []), ...(step.isUnclear ? [guessOf(step)] : []),
   ...(step.see ? [`You should now see "${step.see}".`] : []), ...step.note.split('\n').filter(Boolean),
 ]
 
-/** `folder` holds step-1.jpg and so on. Without pictures it is null. */
-export function sopMarkdown(sop: Sop, folder: string | null, hasPicture: (id: number) => boolean = () => true): string {
+/** `folder` holds step-1.jpg and so on, and step-1-menu.jpg for an open menu. Without pictures it is null. */
+export function sopMarkdown(sop: Sop, folder: string | null, hasPicture: (id: number) => boolean = () => true, more: (id: number) => { place: string; hasMenu: boolean } = () => ({ place: '', hasMenu: false })): string {
   const steps = sop.steps.map((step, i) => [
     ...(step.group ? [`### ${plain(step.group)}`, ''] : []),
     `${i + 1}. ${plain(step.text)}`, ...details(step).map((text) => `   - ${plain(text)}`),
-    ...(folder && hasPicture(step.id) ? ['', `   ![Step ${i + 1}](${folder}/step-${i + 1}.jpg)`] : []), '',
+    ...(more(step.id).place ? ['', `   ${plain(more(step.id).place)}`] : []),
+    ...(folder && hasPicture(step.id) ? ['', `   ![Step ${i + 1}](${folder}/step-${i + 1}.jpg)`] : []),
+    ...(folder && more(step.id).hasMenu ? ['', `   ![The menu in step ${i + 1}](${folder}/step-${i + 1}-menu.jpg)`] : []), '',
   ].join('\n'))
   const part = (title: string, text: string[]): string => (text.length ? `## ${title}\n\n${text.join('\n')}\n\n` : '')
   return `# ${plain(sop.title)}\n\nStatus: ${sop.isApproved ? 'approved' : 'draft, not checked by a person'}\n\n` +
@@ -278,18 +288,19 @@ export function sopMarkdown(sop: Sop, folder: string | null, hasPicture: (id: nu
 
 const html = (text: string): string => text.replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`).replace(/&#60;/g, '&lt;').replace(/&#62;/g, '&gt;')
 
-/** One page for printing. `picture` gives a data address. */
-export function sopHtml(sop: Sop, picture: (id: number) => string | null): string {
+/** One page for printing. `picture` and `menu` give data addresses, `menu` that of the close-up. */
+export function sopHtml(sop: Sop, picture: (id: number) => string | null, more: (id: number) => { place: string; menu: string | null } = () => ({ place: '', menu: null })): string {
   const steps = sop.steps.map((step, i) => {
     const image = picture(step.id)
+    const { place, menu } = more(step.id)
     return `${step.group ? `<h3>${html(step.group)}</h3>` : ''}<section><b class="n">${i + 1}</b><div><p class="t">${html(step.text)}</p>` +
-      `${details(step).map((text) => `<p>${html(text)}</p>`).join('')}${image ? `<img src="${image}" alt="">` : ''}</div></section>`
+      `${details(step).map((text) => `<p>${html(text)}</p>`).join('')}${place && image ? `<p class="w">${html(place)}</p>` : ''}${image ? `<img src="${image}" alt="">` : ''}${menu ? `<img class="m" src="${menu}" alt="">` : ''}</div></section>`
   }).join('')
   const list = (title: string, all: string[]): string => (all.length ? `<h2>${title}</h2><ul>${all.map((one) => `<li>${html(one)}</li>`).join('')}</ul>` : '')
   return `<!doctype html><html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${html(sop.title)}</title><style>
 body{font:11pt/1.45 -apple-system,system-ui,sans-serif;color:#1c1c1e;margin:0}h1{font-size:22pt;line-height:1.2;margin:0 0 4pt}h2{font-size:14pt;margin:18pt 0 6pt}h3{font-size:12pt;margin:14pt 0 6pt}
 p{margin:0 0 3pt}.s{color:#63636a;margin-bottom:10pt}ul{margin:0;padding-left:16pt}section{display:flex;gap:10pt;break-inside:avoid;margin:0 0 14pt}.n{flex:0 0 20pt;font-size:13pt;text-align:right}.t{font-weight:600}
-section div{flex:1}section p+p{color:#63636a}img{display:block;max-width:100%;max-height:260pt;margin-top:6pt;border:1px solid #d5d5da;border-radius:4pt}</style>
+section div{flex:1}section p+p{color:#63636a}img{display:block;max-width:100%;max-height:290pt;margin-top:4pt;border:1px solid #d5d5da;border-radius:4pt}section>div{min-width:0}.m{display:block;max-height:130pt;max-width:60%}section p.w{font-size:9pt;margin-top:6pt}</style>
 <h1>${html(sop.title)}</h1><p class="s">${sop.isApproved ? 'Approved' : 'Draft, not checked by a person'}</p>${sop.purpose ? `<p>${html(sop.purpose)}</p>` : ''}
 ${list('Before you start', sop.before)}<h2>Steps</h2>${steps}${list('Points to check', sop.checks.split('\n').filter(Boolean))}${list('Result', sop.result ? [sop.result] : [])}</html>`
 }
@@ -303,7 +314,7 @@ export function sopJson(sop: Sop, recording: Recording): string {
       const fact = facts.get(step.id)!
       return {
         number: i + 1, text: step.text, action: fact.kind, app: fact.app, appId: fact.appId, site: fact.site, address: fact.address, page: fact.title,
-        element: fact.element, key: fact.key, scrollFirst: fact.scrolled, differentEachTime: step.varies,
+        element: fact.element, menu: fact.menu ?? null, key: fact.key, scrollFirst: fact.scrolled, differentEachTime: step.varies,
         /** left top corner and size within the window, from 0 to 1 */
         position: fact.picture?.mark ?? null, expect: step.see, why: step.why || null, note: step.note || null,
       }

@@ -41,7 +41,7 @@ test('normal recording becomes tasks, and a task becomes an SOP that knows what 
 
   await rows.last().click()
   await expect(page.getByText('You did this 2 times.')).toBeVisible()
-  await expect(page.locator('.shot img')).toHaveCount(6)
+  await expect(page.locator('.shot img')).toHaveCount(7)
   await page.screenshot({ path: 'test-results/noticed-task.png' })
   await page.getByRole('button', { name: 'Make an SOP' }).click()
   await expect(page.getByLabel('Step 1', { exact: true })).toHaveValue('In shop.example, click "New order".')

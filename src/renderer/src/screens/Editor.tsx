@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowUp, FileDown, Play, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { RecordingView } from '../../../core/api'
-import type { Sop, SopStep } from '../../../core/sop-doc'
+import { guessOf, placeOf, type Sop, type SopStep } from '../../../core/sop-doc'
 import { api, useShared } from '../api'
 import { plural } from '../format'
 import { Dialog } from '../parts'
@@ -23,13 +23,15 @@ function Text({ value, label, placeholder, isLong = false, className, onSave }: 
   )
 }
 
+const LISTS = new Set(['AXPopUpButton', 'AXComboBox'])
+
 export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop: Sop; onBack(): void }) {
   const { state, act, say } = useShared()
   const [sop, setSop] = useState(saved)
   const [words, setWords] = useState(saved.wordsFrom)
   if (words !== saved.wordsFrom) { setWords(saved.wordsFrom); setSop(saved) } // the AI has added its words
   const [asks, setAsks] = useState<'approved' | 'delete' | 'replay' | null>(null)
-  const pictures = new Map(view.steps.map((step) => [step.id, step.picture]))
+  const facts = new Map(view.steps.map((step) => [step.id, step]))
   const hasPictures = view.steps.some(({ picture }) => picture)
   const save = (news: Partial<Sop>): void => {
     const next = { ...sop, ...news }
@@ -75,7 +77,8 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
       <section aria-labelledby="sop-steps"><h2 id="sop-steps">Steps</h2>
         <ol className="step-list">
           {sop.steps.map((step, i) => {
-            const picture = pictures.get(step.id)
+            const fact = facts.get(step.id)
+            const picture = fact?.picture
             return (
               <li key={step.id}>
                 <span className="step-number">{i + 1}</span>
@@ -84,13 +87,15 @@ export function Editor({ view, sop: saved, onBack }: { view: RecordingView; sop:
                   <Text className="step-text" label={`Step ${i + 1}`} value={step.text} onSave={(text) => change(step.id, { text: text.trim() || step.text })} />
                   {step.why && <p className="quiet">{step.why}</p>}
                   {step.isUnclear && (
-                    <div className="check-this"><p>{step.guess ? `Please check: this element has no name. It could be "${step.guess}".` : 'Please check: this element has no name. Write in the step what it is.'}</p>
+                    <div className="check-this"><p>{guessOf(step)}</p>
                       <button className="quiet-button" onClick={() => change(step.id, { isUnclear: false })}>Checked</button></div>
                   )}
                   {step.varies !== null && (
                     <label className="tick"><input type="checkbox" checked={step.varies} onChange={(event) => change(step.id, { varies: event.target.checked })} />The text is different each time</label>
                   )}
-                  {picture && <Shot recording={view.id} step={step.id} picture={picture} label={`Window at step ${i + 1}`} />}
+                  {fact?.kind === 'click' && LISTS.has(fact.element?.role ?? '') && <p className="quiet">The options and values of this list were not recorded.</p>}
+                  {picture && placeOf(fact!) && <p className="quiet place">{placeOf(fact!)}</p>}
+                  {picture && <Shot number={i + 1} recording={view.id} step={step.id} picture={picture} label={`Window at step ${i + 1}`} />}
                   {step.see && <p className="quiet">You should now see "{step.see}".</p>}
                   <Text label={`Note for step ${i + 1}`} isLong placeholder="Add a note" value={step.note} onSave={(note) => change(step.id, { note })} />
                 </div>

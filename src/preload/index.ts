@@ -5,7 +5,7 @@ const METHODS: Method[] = [
   'state', 'day', 'block', 'range', 'repeats', 'icon', 'record', 'rename', 'recategorize', 'mergeUp',
   'split', 'saveSettings', 'welcomeDone', 'openPermission', 'askBrowser', 'modelLoad', 'modelCancel', 'modelRemove', 'writeWords', 'deleteLastHour',
   'deleteEverything', 'exportSop', 'taskStart', 'taskPause', 'taskNote', 'taskStop', 'replayStart', 'replayDo', 'replayDid', 'replayStop', 'replayLog', 'recordings', 'seen', 'lookNow', 'recording', 'picture',
-  'removeStep', 'removePictures', 'coverPicture', 'setVaries', 'writeSop', 'saveSop', 'removeRecording', 'saveRecording',
+  'removeStep', 'removePictures', 'coverPicture', 'setVaries', 'removeOptions', 'writeSop', 'saveSop', 'removeRecording', 'saveRecording',
 ]
 const api = Object.fromEntries(METHODS.map((method) =>
   [method, (...values: unknown[]) => ipcRenderer.invoke(`binom:${method}`, ...values)])) as unknown as Api

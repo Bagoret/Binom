@@ -1,15 +1,16 @@
 // Runs only while a task is recorded. Tells each click, each text field that gets text, and keys that do something,
 // as one line of JSON. It never tells which characters were typed.
-//   shoot ID PATH       a picture of the window of event ID, as JPEG, with the place of the element
-#import "element.h"
+//   shoot ID PATH        the picture of the window at event ID, as JPEG, with the place of the element
+//   compare NO ID ID     did the second event choose something in a menu that the first one opened?
+#import "menu.h"
 #import <Carbon/Carbon.h>
 #import <ImageIO/ImageIO.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
-#import <dlfcn.h>
 #import <fcntl.h>
 
-typedef struct { CGWindowID window; CGRect bounds; CGRect element; } Place;
 static NSMutableDictionary<NSNumber *, NSValue *> *places;
+static NSMutableDictionary<NSNumber *, Seen *> *clicks;
+static dispatch_queue_t reader;
 static NSMutableSet<NSNumber *> *opened;
 static int lastId;
 static BOOL scrolled;
@@ -20,43 +21,6 @@ static void say(NSDictionary *what) {
   fwrite(json.bytes, 1, json.length, stdout);
   fputc('\n', stdout);
   fflush(stdout);
-}
-
-/// The top window of an app at a point, or its top normal window.
-static Place placeOf(pid_t pid, const CGPoint *point) {
-  Place place = {0, CGRectNull, CGRectNull};
-  NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
-  for (NSDictionary *one in all) {
-    if ([one[(id)kCGWindowOwnerPID] intValue] != pid) continue;
-    CGRect bounds;
-    if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)one[(id)kCGWindowBounds], &bounds)) continue;
-    if (point ? !CGRectContainsPoint(bounds, *point) : [one[(id)kCGWindowLayer] intValue] != 0) continue;
-    place.window = [one[(id)kCGWindowNumber] unsignedIntValue];
-    place.bounds = bounds;
-    break;
-  }
-  return place;
-}
-
-/// The page must be the one of the window that was used. The browser itself only knows its front window.
-static NSDictionary *contextOf(NSRunningApplication *app, id window, id element) {
-  NSString *bundleId = app.bundleIdentifier ?: @"";
-  BOOL browser = isBrowser(bundleId, app.bundleURL);
-  id title = NSNull.null, url = NSNull.null, private = NSNull.null, seen = NSNull.null;
-  if (browser && canTellPrivate(bundleId)) {
-    seen = seenPage(window, element) ?: (id)NSNull.null;
-    NSArray<NSString *> *page = automation(bundleId, NO) == noErr ? browserPage(bundleId) : nil;
-    if (page && seen != NSNull.null && page[2].length && [seen[@"title"] containsString:page[2]]) {
-      private = @(![page[0] isEqualToString:@"normal"]);
-      if (![private boolValue]) { url = page[1]; title = page[2]; }
-    }
-  } else if (!browser) {
-    title = textOf(window, kAXTitleAttribute) ?: (id)NSNull.null;
-  }
-  return @{@"seen": seen, @"window": @{
-    @"app": app.localizedName ?: @"Unknown", @"appId": bundleId, @"path": app.bundleURL.path ?: @"",
-    @"title": title, @"url": url, @"browser": @(browser), @"privateWindow": private,
-  }};
 }
 
 static id focusOf(pid_t pid) {
@@ -73,13 +37,26 @@ static void tell(NSString *what, pid_t pid, id element, const CGPoint *point, NS
   Place place = placeOf(pid, point);
   place.element = frameOf(element);
   int number = ++lastId;
+  BOOL secret = isSecure(focus) || isSecure(element) || (!focus && IsSecureEventInputEnabled());
+  Seen *seen = [Seen new];
+  seen->bounds = place.bounds;
+  seen->frame = place.element;
+  seen->element = element;
+  seen->field = fieldOf(focus, place.bounds);
+  seen->hasPoint = point != NULL;
+  if (point) seen->point = *point;
+  seen->popup = place.popup;
+  if (!secret && CGPreflightScreenCaptureAccess()) seen->image = take(place);
+  clicks[@(number)] = seen;
+  [clicks removeObjectForKey:@(number - 8)]; // each picture is some 10 MB
   places[@(number)] = [NSValue valueWithBytes:&place objCType:@encode(Place)];
   [places removeObjectForKey:@(number - 20)];
   NSMutableDictionary *event = [contextOf(app, window, element) mutableCopy];
   event[@"event"] = @(number);
   event[@"what"] = what;
   event[@"element"] = element ? describe(element) : (id)NSNull.null;
-  event[@"secureFocus"] = @(isSecure(focus) || (!focus && IsSecureEventInputEnabled()));
+  event[@"secureFocus"] = @(secret);
+  if (!secret && place.window) event[@"facts"] = moreOf(seen);
   [event addEntriesFromDictionary:more];
   say(event);
 }
@@ -139,7 +116,7 @@ static void pressed(NSEvent *event) {
 
 static NSDictionary *save(CGImageRef image, Place place, NSString *path) {
   size_t wide = CGImageGetWidth(image), high = CGImageGetHeight(image);
-  size_t width = MIN((size_t)1280, wide), height = MAX((size_t)1, high * width / MAX((size_t)1, wide));
+  size_t width = MIN((size_t)1600, wide), height = MAX((size_t)1, high * width / MAX((size_t)1, wide));
   CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
   CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
   CGColorSpaceRelease(space);
@@ -176,18 +153,11 @@ static void answerShot(int number, CGImageRef image, Place place, NSString *path
 static void shoot(int number, NSString *path) {
   Place place;
   NSValue *value = places[@(number)];
-  if (!value || !CGPreflightScreenCaptureAccess()) return answerShot(number, NULL, (Place){0, CGRectNull, CGRectNull}, path);
+  if (!value || !CGPreflightScreenCaptureAccess()) return answerShot(number, NULL, (Place){0, 0, CGRectNull, CGRectNull}, path);
   [value getValue:&place size:sizeof place];
   if (!place.window) return answerShot(number, NULL, place, path);
-  // Answers in 2 ms, so the picture shows the moment of the click. Newer systems may drop it, then ScreenCaptureKit helps.
-  typedef CGImageRef (*Take)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
-  Take take = (Take)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
-  CGImageRef image = take ? take(CGRectNull, kCGWindowListOptionIncludingWindow, place.window, kCGWindowImageBoundsIgnoreFraming) : NULL;
-  if (image) {
-    answerShot(number, image, place, path);
-    CGImageRelease(image);
-    return;
-  }
+  Seen *seen = clicks[@(number)];
+  if (seen && seen->image) return answerShot(number, seen->image, place, path);
   if (@available(macOS 14.0, *)) {
     [SCShareableContent getShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *error) {
       (void)error;
@@ -209,6 +179,27 @@ static void shoot(int number, NSString *path) {
   answerShot(number, NULL, place, path);
 }
 
+static const double QUIET = 0.15, WAIT_LIMIT = 1.5; // seconds
+
+/// Waits until the window is quiet after `pick`, but not longer than WAIT_LIMIT or the next event. Then compares, beside all other work.
+static void settle(int number, Seen *open, int pickId, Seen *pick, Place place, CGImageRef last, double waited) {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(QUIET * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    Seen *next = clicks[@(pickId + 1)];
+    CGImageRef now = NULL;
+    if (next && next->image && CGSizeEqualToSize(next->bounds.size, pick->bounds.size)) now = CGImageRetain(next->image);
+    else if (!next && CGPreflightScreenCaptureAccess()) now = take(place);
+    dispatch_async(reader, ^{ @autoreleasepool {
+      BOOL quiet = next || !now || waited + QUIET >= WAIT_LIMIT;
+      if (!quiet && last) quiet = changes(cellsOf(last, pick->bounds), cellsOf(now, pick->bounds)).count == 0 && waited >= 2 * QUIET;
+      if (last) CGImageRelease(last);
+      if (!quiet) { dispatch_async(dispatch_get_main_queue(), ^{ settle(number, open, pickId, pick, place, now, waited + QUIET); }); return; }
+      NSDictionary *result = compare(open, pick, now);
+      if (now) CGImageRelease(now);
+      dispatch_async(dispatch_get_main_queue(), ^{ say(@{@"compared": @(number), @"result": result}); });
+    } });
+  });
+}
+
 static void openFor(NSRunningApplication *app) {
   pid_t pid = app.processIdentifier;
   if (!pid || pid == getppid() || [opened containsObject:@(pid)]) return;
@@ -218,9 +209,17 @@ static void openFor(NSRunningApplication *app) {
 
 static void command(NSString *line) {
   NSScanner *scanner = [NSScanner scannerWithString:line];
-  int number = 0;
+  int number = 0, first = 0, second = 0;
   if ([scanner scanString:@"shoot " intoString:nil] && [scanner scanInt:&number])
     shoot(number, [[line substringFromIndex:scanner.scanLocation] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
+  else if ([scanner scanString:@"compare " intoString:nil] && [scanner scanInt:&number] && [scanner scanInt:&first] && [scanner scanInt:&second]) {
+    Seen *open = clicks[@(first)], *pick = clicks[@(second)];
+    if (!open || !pick) { say(@{@"compared": @(number), @"result": NSNull.null}); return; }
+    Place place;
+    [places[@(second)] getValue:&place size:sizeof place];
+    place.popup = 0; // closed by then, and a picture of a closed window fails
+    settle(number, open, second, pick, place, NULL, 0);
+  }
 }
 
 int main(void) {
@@ -230,6 +229,8 @@ int main(void) {
     NSApp.activationPolicy = NSApplicationActivationPolicyProhibited;
     places = [NSMutableDictionary dictionary];
     opened = [NSMutableSet set];
+    clicks = [NSMutableDictionary dictionary];
+    reader = dispatch_queue_create("app.binom.reader", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
     for (NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications)
       if (app.active || (app.activationPolicy == NSApplicationActivationPolicyRegular && isBrowser(app.bundleIdentifier ?: @"", app.bundleURL))) openFor(app);
     [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil queue:NSOperationQueue.mainQueue

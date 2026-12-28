@@ -82,11 +82,11 @@ export function DateNav({ day, today, step = 1, unit = 'day', onChange }: {
   )
 }
 
-export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose(): void }) {
+export function Dialog({ title, children, isWide = false, onClose }: { title: string; children: ReactNode; isWide?: boolean; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
-    <dialog ref={dialog} aria-label={title} onClose={onClose}>
+    <dialog ref={dialog} className={isWide ? 'wide' : undefined} aria-label={title} onClose={onClose}>
       <h2>{title}</h2>
       {children}
     </dialog>

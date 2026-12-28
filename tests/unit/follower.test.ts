@@ -25,6 +25,7 @@ class FakeWatcher implements Watcher {
     this.runs++
     return Promise.resolve()
   }
+  compare(): Promise<null> { return Promise.resolve(null) }
   async shoot(_number: number, path: string): Promise<Omit<Picture, 'file' | 'version'> | null> {
     if (this.shotTime) await new Promise((resolve) => { setTimeout(resolve, this.shotTime) })
     writeFileSync(path, 'x'.repeat(1000))

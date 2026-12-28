@@ -26,6 +26,9 @@ keeps its own local day and time zone, so travel and midnight do not move old wo
 
 **Recorded tasks are facts first.** `native/task-watcher` runs only during a recording. It says which element was clicked and that a
 field got text, never which text. `core/steps.ts` turns that into steps, `core/sop-doc.ts` into an SOP, both without any model.
+Opening a menu and choosing in it is one step (`core/menu.ts`). The helper keeps the window as it was at the last clicks in memory and compares them: what
+appeared is the menu, and the control shows the value before and after. Names told by Accessibility are facts. Text read from the picture is marked "please check", and an
+unclear choice gets no name. If the clicks do not fit together, they stay two plain steps.
 Covering a part of a picture paints it over in the file; a blur could be worked back.
 
 **No network.** The window may load only its own files: a strict content policy, and every other request is cancelled. The
@@ -43,6 +46,8 @@ and a written name always stands next to them.
 - Work inside one app without a changing title looks like one task.
 - The SOP draft under Repeated work knows apps and pages, not clicks. Record the task to get those.
 - Task recording was tested on made-up pages inside the app's own test window. Other apps and a real Chrome still need a test with permissions on.
+- Menus: `tests/menus` holds 29 made-up ones, `MENUS=all npx playwright test menus` runs them. In the single run with the 8 kept back, one of them got a wrong name without a mark: a German
+  multi-select without any markup was called by its ticked value. The pictures there come from the test window, not from the recorder itself.
 - Recorded pictures show whatever the window shows. The review is the safeguard, not a filter.
 - The Mac app is signed for the computer it was built on only. After a new build macOS
   refuses the old permission entry: remove it with the minus button and add the app again.

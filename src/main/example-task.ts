@@ -1,7 +1,8 @@
 // A made-up order in a made-up shop, recorded without any permission: for demo, tests and pictures.
 import { BrowserWindow } from 'electron'
 import { writeFileSync } from 'node:fs'
-import type { TaskEvent } from '../core/steps'
+import type { ClickFacts, Compared } from '../core/menu'
+import type { Area, TaskEvent } from '../core/steps'
 import type { Sample } from '../core/types'
 import type { Done, Hands, Target } from './replayer'
 import type { Shot, Watcher } from './watcher'
@@ -13,19 +14,26 @@ input:not([type]),select{display:block;box-sizing:border-box;width:100%;font:inh
 <header>Lumen Candles, example shop</header><nav>Orders<br>Products<br>Customers</nav><main><h1>${head}</h1>${body}</main>`
 const ORDERS = part('Orders', '<p><button id="new">New order</button></p><table><tr><th>Order<th>Customer<th>Total<tr><td>1042<td>Example person<td>38.00<tr><td>1041<td>Sample person<td>19.00</table>')
 const FORM = part('New order', '<label>Customer name<input id="name"></label><label>Product<select id="product"><option>Beeswax candle</select></label><label><input id="gift" type="checkbox"> Gift wrap</label><p><button id="save">Save order</button></p>')
+const CHOICES = ['Beeswax candle', 'Tea light', 'Pillar candle']
+const LIST = `<div id="menu" style="position:absolute;left:246px;top:239px;width:378px;border:1px solid #9aa5b1;border-radius:6px;background:#fff;box-shadow:0 6px 20px #0003">${CHOICES.map((one, i) => `<div id="choice${i}" style="height:20px;padding:8px">${one}</div>`).join('')}</div>`
+const FORM_OPEN = FORM.replace('</main>', `${LIST}</main>`)
+const FORM_CHOSEN = FORM.replace('Beeswax candle', 'Tea light')
 const SAVED = part('Order 1043 saved', '<p>The order was saved.</p><p><button class="i" id="print">&#9113;</button></p>')
 
 const SITE = 'https://shop.example'
 type Scene = [page: string, title: string, path: string, target: string, event: Pick<TaskEvent, 'what'> & Partial<TaskEvent>]
 const named = (role: string, name: string | null): Pick<TaskEvent, 'element'> => ({ element: { role, name, secure: false } })
+const facts = (frame: Area, value: string | null, options?: string[]): ClickFacts =>
+  ({ value, menu: options ? { options, path: [] } : null, frame, point: { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }, size: { w: 900, h: 560 } })
 const MAIL_APP = { app: 'Mail', appId: 'com.apple.mail', url: null, browser: false, privateWindow: null }
 const SCENES: Scene[] = [
   [ORDERS, 'Orders', '/orders', '#new', { what: 'click', ...named('AXButton', 'New order') }],
   [FORM, 'New order', '/orders/new', '#name', { what: 'click', ...named('AXTextField', 'Customer name') }],
   [FORM, 'New order', '/orders/new', '#name', { what: 'typing', ...named('AXTextField', 'Customer name') }],
-  [FORM, 'New order', '/orders/new', '#product', { what: 'click', ...named('AXPopUpButton', 'Product') }],
-  [FORM, 'New order', '/orders/new', '#gift', { what: 'click', ...named('AXCheckBox', 'Gift wrap') }],
-  [FORM, 'New order', '/orders/new', '#save', { what: 'click', ...named('AXButton', 'Save order'), scrolled: true }],
+  [FORM, 'New order', '/orders/new', '#product', { what: 'click', ...named('AXPopUpButton', 'Product'), facts: facts({ x: 246, y: 200, w: 380, h: 36 }, 'Beeswax candle') }],
+  [FORM_OPEN, 'New order', '/orders/new', '#choice1', { what: 'click', ...named('AXMenuItem', 'Tea light'), facts: facts({ x: 247, y: 276, w: 378, h: 36 }, null, CHOICES) }],
+  [FORM_CHOSEN, 'New order', '/orders/new', '#gift', { what: 'click', ...named('AXCheckBox', 'Gift wrap') }],
+  [FORM_CHOSEN, 'New order', '/orders/new', '#save', { what: 'click', ...named('AXButton', 'Save order'), scrolled: true }],
   [SAVED, 'Order 1043 saved', '/orders/1043', '#print', { what: 'click', ...named('AXButton', null) }],
 ]
 const MESSAGE = part('Question about my order', '<p>From: Example person</p><p>Hello, when does my order arrive?</p><p><button id="reply">Reply</button></p>')
@@ -63,6 +71,12 @@ export class ExampleWatcher implements Watcher {
   }
 
   private queue: Promise<unknown> = Promise.resolve()
+
+  /** Only the list of products opens a menu. */
+  compare(open: number, pick: number): Promise<Compared | null> {
+    const isMenu = open !== pick && this.scenes[pick % this.scenes.length]![3] === '#choice1'
+    return Promise.resolve(isMenu ? { region: { x: 246, y: 239, w: 380, h: 110 }, inside: true, gone: true, change: 'none', before: [], menu: [], after: [], value: 'Tea light', pictures: true } : null)
+  }
 
   shoot(number: number, path: string): Promise<Shot | null> {
     const shot = this.queue.then(() => this.take(number, path)).catch(() => null)

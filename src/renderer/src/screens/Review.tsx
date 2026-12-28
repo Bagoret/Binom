@@ -48,11 +48,14 @@ export function Review({ view, onBack, from }: { view: RecordingView; onBack(): 
             <span className="step-number">{i + 1}</span>
             <div className="step-body">
               <p className="step-text">{facts.steps[i]!.text}</p>
-              {facts.steps[i]!.isUnclear && <p className="check-this">This element has no name. The picture shows where it is.</p>}
+              {facts.steps[i]!.isUnclear && <p className="check-this">{facts.steps[i]!.check ?? 'This element has no name. The picture shows where it is.'}</p>}
               {step.kind === 'type' && (
                 <label className="tick"><input type="checkbox" checked={step.varies} onChange={(event) => void act(() => api.setVaries(view.id, step.id, event.target.checked))} />The text is different each time</label>
               )}
-              {step.picture && <Shot recording={view.id} step={step.id} picture={step.picture} label={`Window at step ${i + 1}`} isCovering={covering === step.id}
+              {step.menu && step.menu.options.length > 0 && (
+                <p className="quiet">Options in the menu: {step.menu.options.join(', ')} <button className="quiet-button" onClick={() => void act(() => api.removeOptions(view.id, step.id))}>Delete the options</button></p>
+              )}
+              {step.picture && <Shot number={i + 1} recording={view.id} step={step.id} picture={step.picture} label={`Window at step ${i + 1}`} isCovering={covering === step.id}
                 onCover={(area) => void act(() => api.coverPicture(view.id, step.id, area))} />}
               {covering === step.id && <p className="quiet">Drag over the part to cover. It cannot be undone.</p>}
               <div className="step-tools">

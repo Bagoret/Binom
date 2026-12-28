@@ -22,7 +22,7 @@ The pictures show made-up data.
 
 - Recorded: app, window title, page address without user info, query and fragment, start and end.
 - Never recorded: what you type or copy.
-- Only while you record a task, or while **Understand my tasks** is on: the name of each button or field you click, that a field got text (never the text), and one picture of the window you click in. No picture of private windows, password managers, password fields or what you exclude.
+- Only while you record a task, or while **Understand my tasks** is on: the name of each button or field you click, that a field got text (never the text), and one picture of the window you click in. For a drop-down menu also its options and the value before and after. If a page does not tell them, macOS reads the text around the menu from the picture, on your Mac, and never in a field you can type in. No picture of private windows, password managers, password fields or what you exclude.
 - The pictures show whatever the window shows, so they can hold data of your clients. They stay on your computer.
 - Pictures of tasks that Binom noticed go after 7 days (or 1, or 30) and take at most 2 GB. Pictures of an SOP or a task you recorded yourself stay until you delete them.
 - You see all pictures before the SOP is written, and can delete them or cover parts for good.

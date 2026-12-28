@@ -445,6 +445,7 @@ function run(): void {
     removeStep: async (id, step) => { recordings.removeStep(id, step) },
     removePictures: async (id, step) => { recordings.removePictures(id, step) },
     coverPicture: async (id, step, area) => { coverPicture(recordings, id, step, area) },
+    removeOptions: async (id, step) => { recordings.change(id, (one) => { const { menu } = one.steps.find((each) => each.id === step)!; if (menu) menu.options = [] }) },
     setVaries: async (id, step, varies) => { recordings.change(id, (one) => { one.steps.find((each) => each.id === step)!.varies = varies }) },
     writeSop: async (id) => {
       recordings.writeFacts(id)
