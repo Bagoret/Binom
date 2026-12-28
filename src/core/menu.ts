@@ -106,23 +106,30 @@ function labelOf(lines: Line[], box: Area, value: Line): Named | null {
 
 const isBlank = ({ element }: Step): boolean => !element?.name || ['AXGroup', 'AXWebArea', 'AXScrollArea', 'AXWindow'].includes(element.role)
 
-/** What the menu belongs to and what it showed, from the window before and after. */
-function controlOf({ step: { element }, facts, first }: OpenMenu, last: Compared, to: Named[], isTyped: boolean): Pick<MenuFacts, 'control' | 'from' | 'shows'> & { is: string | null } {
+const BUTTONS = new Set(['AXButton', 'AXPopUpButton', 'AXMenuButton'])
+
+/** What the menu belongs to and what it showed, from the window before and after. The old value of a list is never its certain name. */
+function controlOf({ step: { element }, facts, first }: OpenMenu, last: Compared, to: Named[], isTyped: boolean, isTicked = false): Pick<MenuFacts, 'control' | 'from' | 'shows'> & { is: string | null } {
   const own: Named | null = element?.name ? { text: element.name, sure: true } : null
   if (isTyped) return { control: own, from: null, shows: true, is: null }
   const box = facts.frame && facts.frame.h <= 90 ? facts.frame : null
   const point = facts.point ?? (box ? middle(box) : null)
   const before = (first ?? last).before
+  // Plain text has no name of its own, only what it says.
+  const isText = element?.role === 'AXStaticText'
   const line = point ? lineAt(before, point, box, 200) : undefined
   const wasSeen = nameOf(line)
-  const was: Named | null = facts.value ? { text: facts.value, sure: true } : own && isSame(own.text, wasSeen?.text) ? own : wasSeen
+  const was: Named | null = facts.value ? { text: facts.value, sure: true } : own && (isText || isSame(own.text, wasSeen?.text)) ? own : wasSeen
   const row = line ? lineAt(last.after, middle(line.area), box, 60) : undefined
   const is = last.value ?? nameOf(row)?.text ?? null
   const shows = to.length > 0 && !!is && to.every(({ text }) => loose(is).includes(loose(text)))
   const isOwnValue = isSame(own?.text, was?.text) || (own === null && was !== null)
   if (!isOwnValue) return { control: own, from: shows ? was : null, shows, is }
-  if (!shows) return { control: own ?? was, from: null, shows, is }
-  return { control: line ? labelOf(before, box ?? line.area, line) : null, from: was, shows, is }
+  const value = line ?? (box && own ? { ...own, area: box, told: true, confidence: 1 } : null)
+  const label = value && labelOf(before, box ?? value.area, value)
+  if (shows || isTicked) return { control: label, from: shows ? was : null, shows, is }
+  const name = own ?? was
+  return { control: name && { text: name.text, sure: own !== null && BUTTONS.has(element!.role) && isSame(own.text, is ?? undefined) }, from: null, shows, is }
 }
 
 /** What a click means for the menu that may be open. `step` is the click, its facts tell the place. */
@@ -140,7 +147,7 @@ export function follow(open: OpenMenu, step: Step, facts: ClickFacts, now: Compa
     const to = names.length === chosen.length ? names : []
     const via = confirm !== null ? [] : picks.filter((one) => !chosen.includes(one)).flatMap(({ name }) => (name ? [name] : []))
     const path = (facts.menu?.path ?? []).filter((text) => text !== to[0]?.text).map((text) => ({ text, sure: true }))
-    const { control, from, shows } = controlOf(menu, now, to, isTyped)
+    const { control, from, shows } = controlOf(menu, now, to, isTyped, confirm !== null || isTicked)
     return {
       is: 'chosen', last: lastPick, keeps, region: isKey || isInside ? now.region : menu.first?.region ?? null, marks: chosen.flatMap(({ area }) => (area ? [area] : [])),
       menu: { control, from, shows, to, via: via.length ? via : path, confirm, typed: isTyped, options: menu.options },

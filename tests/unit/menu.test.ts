@@ -31,6 +31,31 @@ it('takes the text of a plain list as its value, not as its name', () => {
   expect(found.is === 'chosen' && menuCheck(found.menu)).toBe('Please check: "Date range" was read from the picture.')
 })
 
+it('never takes the ticked value of a list for its certain name', () => {
+  // German multi-select without markup: the new text of the list was not recognised as belonging to it.
+  const before = [line('Länder', 220, 122), line('Österreich', 233, 150)]
+  const list = opened('Österreich', { frame: { x: 233, y: 141, w: 72, h: 18 }, point: { x: 280, y: 151 } })
+  const run = (lines: Line[]): Outcome => {
+    const ticked = follow(list, step(2, '☐ Dänemark'), facts(225), seen({ before: lines, after: [], gone: false, change: 'row' }))
+    if (ticked.is !== 'open') throw new Error(ticked.is)
+    return follow(ticked.menu, step(3, 'Übernehmen'), facts(294), seen({ before: lines, after: [], change: 'none' }))
+  }
+  const found = run(before)
+  expect(words(found)).toBe('in the list "Länder", click "Dänemark", then "Übernehmen"')
+  expect(found.is === 'chosen' && menuCheck(found.menu)).toContain('"Länder"')
+  // Read a little differently from the picture than the app tells it
+  expect(words(run([before[0]!, line('Osterreich', 233, 150, false)]))).toBe('in the list "Länder", click "Dänemark", then "Übernehmen"')
+  expect(words(run(before.slice(1)))).toBe('in the marked list, click "Dänemark", then "Übernehmen"')
+})
+
+it('is sure of a name only if a button keeps it after the choice', () => {
+  const found = (role: string, after: string): boolean | undefined => {
+    const one = follow(opened('More actions', {}, role), step(2, 'Duplicate'), facts(290), seen({ before: [line('More actions', 232, 150)], after: [line(after, 232, 150)] }))
+    return one.is === 'chosen' ? one.menu.control?.sure : undefined
+  }
+  expect([found('AXPopUpButton', 'More actions'), found('AXStaticText', 'More actions'), found('AXPopUpButton', 'Something else')]).toEqual([true, false, false])
+})
+
 it('makes no label of a heading or of text that is far away', () => {
   const found = follow(opened('Last 7 days'), step(2, 'Last month'), facts(290), seen({ before: [line('Campaigns', 220, 122, true, 24), line('Reports', 20, 150), line('Last 7 days', 232, 150)] }))
   expect(words(found)).toBe('change the marked list from "Last 7 days" to "Last month"')
